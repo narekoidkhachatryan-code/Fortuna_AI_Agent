@@ -314,6 +314,77 @@ def admin_toggle_ai(session_id: str, body: dict, authorization: str | None = Hea
     session_meta[session_id]["updated_at"] = now_iso()
     return {"ok": True, "paused": paused}
 
+
+@app.post("/api/admin/demo/seed")
+def admin_seed_demo(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    now = datetime.now(timezone.utc)
+    demos = [
+        ("demo-anna-001", "Анна Смирнова", "Здравствуйте! Сколько будет стоить генеральная уборка квартиры 85 м²?", [
+            ("customer", "Здравствуйте! Сколько будет стоить генеральная уборка квартиры 85 м²?", 48),
+            ("agent", "Здравствуйте! Для квартиры 85 м² могу предварительно рассчитать демонстрационную стоимость. Подскажите, пожалуйста, сколько комнат?", 46),
+            ("customer", "Три комнаты и два санузла.", 42),
+            ("agent", "Спасибо, записал: 85 м², 3 комнаты и 2 санузла. Есть ли дополнительные пожелания, например мытьё окон?", 39),
+        ], "new", False),
+        ("demo-dmitry-002", "Дмитрий Волков", "Нужна уборка после ремонта, объект 120 м².", [
+            ("customer", "Добрый день. Нужна уборка после ремонта, объект 120 м².", 180),
+            ("agent", "Добрый день! Подскажите, это квартира, частный дом или офис?", 176),
+            ("customer", "Квартира в районе Есиль, 120 квадратов.", 170),
+            ("agent", "Понял. Уточните, пожалуйста, сколько санузлов в квартире?", 165),
+            ("customer", "Два. И нужно помыть окна.", 158),
+        ], "open", False),
+        ("demo-maria-003", "Мария Ким", "Можно связаться с менеджером? Есть вопрос по составу уборки.", [
+            ("customer", "Здравствуйте. Можно связаться с менеджером? Есть вопрос по составу уборки.", 300),
+            ("agent", "Конечно. Передам диалог менеджеру, чтобы он уточнил детали и помог вам.", 296),
+            ("customer", "Мне важно, чтобы отдельно очистили кухонную технику.", 290),
+        ], "open", True),
+        ("demo-alex-004", "Александр Петров", "Спасибо, уборка прошла отлично!", [
+            ("customer", "Здравствуйте! Хотел бы заказать поддерживающую уборку дома 160 м².", 900),
+            ("agent", "Подскажите, пожалуйста, на какую дату планируете уборку?", 895),
+            ("customer", "Пока просто узнаю стоимость.", 890),
+            ("staff", "Александр, здравствуйте! Можем уточнить детали и предложить подходящий вариант. Это двухэтажный дом?", 870),
+            ("customer", "Спасибо, уборка прошла отлично!", 820),
+        ], "closed", True),
+        ("demo-elena-005", "Елена Ахметова", "У вас есть свободное время на этой неделе?", [
+            ("customer", "Добрый день! У вас есть свободное время на этой неделе?", 65),
+            ("agent", "Добрый день! Подскажите, пожалуйста, какой тип уборки вам нужен?", 62),
+            ("customer", "Обычная поддерживающая уборка двухкомнатной квартиры.", 57),
+        ], "new", False),
+    ]
+    seeded = 0
+    for sid, name, last_message, messages, status, paused in demos:
+        if sid in sessions:
+            continue
+        history = []
+        for source, message, minutes_ago in messages:
+            role = "user" if source == "customer" else "assistant"
+            history.append({"role": role, "source": source, "text": message,
+                            "created_at": (now - __import__("datetime").timedelta(minutes=minutes_ago)).isoformat()})
+        sessions[sid] = history
+        session_meta[sid] = {"customer_name": name, "status": status, "ai_paused": paused,
+                             "updated_at": history[-1]["created_at"], "demo": True}
+        session_data[sid] = {"property_type": "квартира"}
+        seeded += 1
+    return {"ok": True, "created": seeded, "total": len(demos)}
+
+@app.post("/api/admin/conversations/{session_id}/simulate")
+def admin_simulate_customer(session_id: str, body: StaffReply, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions or not session_meta.get(session_id, {}).get("demo"):
+        raise HTTPException(status_code=404, detail="Demo conversation not found")
+    now = now_iso()
+    sessions[session_id].append({"role": "user", "source": "customer", "text": body.message, "created_at": now})
+    meta = session_meta[session_id]
+    meta["updated_at"] = now
+    reply = None
+    if not meta.get("ai_paused"):
+        reply = "Понял вас. Спасибо за уточнение! Давайте продолжим: подскажите, пожалуйста, какой адрес объекта и на какую дату ориентироваться?"
+        sessions[session_id].append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
+        meta["status"] = "open"
+        meta["updated_at"] = now_iso()
+    sessions[session_id] = sessions[session_id][-40:]
+    return {"ok": True, "ai_replied": bool(reply)}
+
 @app.get("/api/health")
 def health():
     return {
