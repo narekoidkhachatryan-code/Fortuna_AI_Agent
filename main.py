@@ -126,7 +126,7 @@ def calculate_demo_estimate(data: dict, pricing: dict):
         return None
     area = data.get("area_sqm")
     cleaning_type = data.get("cleaning_type")
-    if not area or not cleaning_type:
+    if not area or not cleaning_type or not data.get("property_type"):
         return None
     rate = pricing.get("cleaning_types", {}).get(cleaning_type)
     if rate is None:
