@@ -84,6 +84,8 @@
     const sendButton = document.getElementById('send-button');
     const intro = document.getElementById('intro');
     let sessionId = localStorage.getItem('fortuna_session_id') || null;
+    const seenStaffMessages = new Set();
+    let staffPoller = null;
     let pending = [];
     let sendTimer = null;
     let sending = false;
@@ -114,6 +116,7 @@
         sessionId = data.session_id;
         localStorage.setItem('fortuna_session_id', sessionId);
         addMessage(data.reply, 'bot');
+        startStaffPolling();
       } catch (error) {
         addMessage('Не удалось отправить сообщение. Проверьте подключение и попробуйте ещё раз.', 'bot');
         console.error(error);
@@ -136,6 +139,32 @@
       sendTimer = setTimeout(sendPending, 900);
       input.focus();
     }
+
+    async function pollStaffMessages() {
+      if (!sessionId) return;
+      try {
+        const response = await fetch('/api/chat/' + encodeURIComponent(sessionId) + '/staff-messages');
+        if (!response.ok) return;
+        const data = await response.json();
+        for (const message of data.messages || []) {
+          const key = (message.created_at || '') + '|' + message.text;
+          if (!seenStaffMessages.has(key)) {
+            seenStaffMessages.add(key);
+            addMessage(message.text, 'bot');
+          }
+        }
+      } catch (error) {
+        console.debug('Staff message polling failed', error);
+      }
+    }
+
+    function startStaffPolling() {
+      if (staffPoller) return;
+      pollStaffMessages();
+      staffPoller = setInterval(pollStaffMessages, 3000);
+    }
+
+    if (sessionId) startStaffPolling();
 
     form.addEventListener('submit', event => {
       event.preventDefault();
