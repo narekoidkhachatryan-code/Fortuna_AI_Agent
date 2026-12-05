@@ -110,6 +110,7 @@ def admin_conversation(session_id: str):
         "customer_name": meta.get("customer_name", "Клиент"),
         "status": meta.get("status", "new"),
         "ai_paused": meta.get("ai_paused", False),
+        "demo": meta.get("demo", False),
         "updated_at": meta.get("updated_at"),
         "last_message": last.get("text", ""),
         "details": session_data.get(session_id, {}),
