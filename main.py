@@ -34,6 +34,9 @@ session_data: Dict[str, dict] = {}
 session_meta: Dict[str, dict] = {}
 admin_tokens = set()
 
+# Demo CRM resources. Replace in-memory stores with PostgreSQL before production.
+crm_resources = {"clients": [], "orders": [], "team": []}
+
 SYSTEM_PROMPT = """
 Ты консультант клиентского отдела клининговой компании Fortuna Personal в Астане.
 Твоя задача — вести естественный диалог с клиентом, отвечать на вопросы и помогать подобрать уборку и подготовить заявку.
@@ -106,6 +109,7 @@ def admin_conversation(session_id: str):
         "id": session_id,
         "customer_name": meta.get("customer_name", "Клиент"),
         "status": meta.get("status", "new"),
+        "ai_paused": meta.get("ai_paused", False),
         "updated_at": meta.get("updated_at"),
         "last_message": last.get("text", ""),
         "details": session_data.get(session_id, {}),
@@ -278,6 +282,37 @@ def customer_staff_messages(session_id: str):
         "text": x.get("text", ""),
         "created_at": x.get("created_at"),
     } for x in sessions[session_id] if message_source(x) == "staff"]}
+
+
+@app.get("/api/admin/resources/{resource}")
+def admin_get_resource(resource: str, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if resource not in crm_resources:
+        raise HTTPException(status_code=404, detail="Unknown CRM resource")
+    return {"items": crm_resources[resource]}
+
+@app.put("/api/admin/resources/{resource}")
+def admin_save_resource(resource: str, body: dict, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if resource not in crm_resources:
+        raise HTTPException(status_code=404, detail="Unknown CRM resource")
+    items = body.get("items")
+    if not isinstance(items, list):
+        raise HTTPException(status_code=400, detail="items must be a list")
+    crm_resources[resource] = items[:1000]
+    return {"ok": True, "count": len(crm_resources[resource])}
+
+@app.patch("/api/admin/conversations/{session_id}/ai")
+def admin_toggle_ai(session_id: str, body: dict, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    paused = body.get("paused")
+    if not isinstance(paused, bool):
+        raise HTTPException(status_code=400, detail="paused must be boolean")
+    session_meta.setdefault(session_id, {})["ai_paused"] = paused
+    session_meta[session_id]["updated_at"] = now_iso()
+    return {"ok": True, "paused": paused}
 
 @app.get("/api/health")
 def health():
