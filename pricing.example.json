@@ -1,0 +1,11 @@
+{
+  "configured": false,
+  "currency": "KZT",
+  "note": "Replace only with tariffs confirmed by Fortuna Personal management.",
+  "pricing_model": null,
+  "base_price_per_sqm": null,
+  "minimum_order_price": null,
+  "cleaning_types": {},
+  "extra_services": {},
+  "room_or_bathroom_surcharges": {}
+}
