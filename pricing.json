@@ -1,0 +1,22 @@
+{
+  "configured": true,
+  "demo_mode": true,
+  "currency": "KZT",
+  "note": "ТОЛЬКО ДЛЯ ТЕСТИРОВАНИЯ. Это вымышленные демонстрационные тарифы, не цены Fortuna Personal.",
+  "minimum_order_price": 20000,
+  "cleaning_types": {
+    "maintenance": 600,
+    "general": 900,
+    "post_renovation": 1500
+  },
+  "property_multipliers": {
+    "квартира": 1.0,
+    "дом": 1.15,
+    "офис": 0.9
+  },
+  "extra_services": {
+    "windows": 5000,
+    "oven": 5000,
+    "fridge": 5000
+  }
+}
