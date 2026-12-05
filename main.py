@@ -335,6 +335,12 @@ def chat(body: ChatRequest):
             extract_application_data(previous.get("text", ""), details)
     extract_application_data(body.message, details)
 
+    if meta.get("ai_paused"):
+        history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
+        sessions[session_id] = history[-24:]
+        meta["updated_at"] = now_iso()
+        return ChatResponse(reply="", session_id=session_id)
+
     if not client:
         return ChatResponse(
             reply="Gemini пока не подключён. Добавьте GEMINI_API_KEY в переменные окружения.",
