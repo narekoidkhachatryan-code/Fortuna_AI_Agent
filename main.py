@@ -28,6 +28,7 @@ client = genai.Client(api_key=api_key) if api_key else None
 # MVP memory: conversations stay available while this server process is running.
 # Persistent storage will be added before production/WhatsApp launch.
 sessions: Dict[str, List[dict]] = {}
+session_data: Dict[str, dict] = {}
 
 SYSTEM_PROMPT = """
 Ты — виртуальный помощник клининговой компании Fortuna Personal в Астане.
@@ -46,11 +47,10 @@ SYSTEM_PROMPT = """
   фиксированными вариантами вроде 50, 80 или 100 м².
 - Не утверждай, что цена рассчитана, пока не известны все нужные параметры
   и подтверждённые тарифы компании.
-- Сейчас тарифы компании не загружены. Поэтому НЕ придумывай цены, скидки,
-  минимальную стоимость, время приезда, свободные даты, адреса или условия.
-  Если спрашивают цену, собери нужные параметры и честно скажи, что точную
-  стоимость подтвердит менеджер после проверки тарифа.
-- Не выдавай демонстрационные или придуманные данные за реальные.
+- Не переспрашивай поля, уже заполненные в блоке «СОХРАНЁННЫЕ ДАННЫЕ ЗАЯВКИ».
+- Если клиент исправляет опечатку или пишет неподходящую единицу (например, «100 км» после «100 кв. м»), не перезаписывай корректную площадь.
+- В проекте включены ТЕСТОВЫЕ тарифы. Они вымышленные и не являются официальными ценами Fortuna Personal. Если передан блок «ТЕСТОВЫЙ РАСЧЁТ», сообщи сумму и обязательно назови её тестовой.
+- Не придумывай скидки, время приезда, свободные даты, адреса или другие условия.
 - Если клиент просит человека, жалуется или задаёт вопрос, на который нет
   подтверждённой информации, предложи передать обращение менеджеру.
 - Не говори, что заявка уже оформлена или менеджер уведомлён, если это
@@ -77,6 +77,77 @@ def remove_repeated_greeting(text: str) -> str:
     return cleaned or text
 
 
+
+def extract_application_data(text: str, data: dict) -> dict:
+    """Extract only clearly stated booking details; never replace valid area with 'km'."""
+    value = text.lower().replace(",", ".")
+    if re.search(r"\b(квартир\w*|апартамент\w*)\b", value):
+        data["property_type"] = "квартира"
+    elif re.search(r"\b(дом|дома|доме|коттедж\w*)\b", value):
+        data["property_type"] = "дом"
+    elif re.search(r"\b(офис\w*|коммерческ\w*\s+помещени\w*)\b", value):
+        data["property_type"] = "офис"
+
+    area_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:м2|м²|кв\.?\s*м(?:етр(?:а|ов)?)?|квадратн\w*\s+метр\w*)", value, re.I)
+    if area_match:
+        area = float(area_match.group(1))
+        if 5 <= area <= 100000:
+            data["area_sqm"] = area
+
+    if re.search(r"\bгенеральн\w*\b", value):
+        data["cleaning_type"] = "general"
+        data["cleaning_type_label"] = "генеральная уборка"
+    elif re.search(r"\b(поддерживающ\w*|регулярн\w*|обычн\w*)\b", value):
+        data["cleaning_type"] = "maintenance"
+        data["cleaning_type_label"] = "поддерживающая уборка"
+    elif re.search(r"(после\s+ремонт\w*|послеремонтн\w*|строительн\w*)", value):
+        data["cleaning_type"] = "post_renovation"
+        data["cleaning_type_label"] = "уборка после ремонта"
+
+    rooms = re.search(r"(\d+)\s*[- ]?\s*(?:комнат\w*|комн\.?)", value)
+    if rooms:
+        data["rooms"] = int(rooms.group(1))
+    bathrooms = re.search(r"(\d+)\s*[- ]?\s*(?:санузл\w*|ванн\w*)", value)
+    if bathrooms:
+        data["bathrooms"] = int(bathrooms.group(1))
+
+    extras = data.setdefault("extras", [])
+    for key, pattern in {
+        "windows": r"(мойк\w*\s+окон|окн\w*)",
+        "oven": r"духовк\w*",
+        "fridge": r"холодильник\w*",
+    }.items():
+        if re.search(pattern, value) and key not in extras:
+            extras.append(key)
+    return data
+
+
+def calculate_demo_estimate(data: dict, pricing: dict):
+    if not pricing.get("configured") or not pricing.get("demo_mode"):
+        return None
+    area = data.get("area_sqm")
+    cleaning_type = data.get("cleaning_type")
+    if not area or not cleaning_type:
+        return None
+    rate = pricing.get("cleaning_types", {}).get(cleaning_type)
+    if rate is None:
+        return None
+    multiplier = pricing.get("property_multipliers", {}).get(data.get("property_type", "квартира"), 1.0)
+    subtotal = area * float(rate) * float(multiplier)
+    total = max(subtotal, float(pricing.get("minimum_order_price", 0)))
+    extras_total = sum(float(pricing.get("extra_services", {}).get(x, 0)) for x in data.get("extras", []))
+    total += extras_total
+    return {
+        "currency": pricing.get("currency", "KZT"),
+        "total": round(total),
+        "area_sqm": area,
+        "rate_per_sqm": rate,
+        "cleaning_type_label": data.get("cleaning_type_label", cleaning_type),
+        "extras_total": round(extras_total),
+        "note": pricing.get("note", "Тестовый расчёт, не официальный тариф.")
+    }
+
+
 def load_pricing():
     try:
         return json.loads(PRICING_FILE.read_text(encoding="utf-8"))
@@ -100,6 +171,11 @@ def health():
 def chat(body: ChatRequest):
     session_id = body.session_id or str(uuid.uuid4())
     history = sessions.setdefault(session_id, [])
+    details = session_data.setdefault(session_id, {})
+    for previous in history:
+        if previous.get("role") == "user":
+            extract_application_data(previous.get("text", ""), details)
+    extract_application_data(body.message, details)
 
     if not client:
         return ChatResponse(
@@ -109,8 +185,16 @@ def chat(body: ChatRequest):
 
     pricing = load_pricing()
     pricing_context = (
-        "\nПодтверждённые тарифы компании (используй только если configured=true):\n"
+        "\\nТарифы ниже демонстрационные, не официальные тарифы компании:\\n"
         + json.dumps(pricing, ensure_ascii=False)
+    )
+    saved_details = json.dumps(details, ensure_ascii=False)
+    estimate = calculate_demo_estimate(details, pricing)
+    estimate_context = (
+        "\\nТЕСТОВЫЙ РАСЧЁТ (обязательно обозначь как тестовый):\\n"
+        + json.dumps(estimate, ensure_ascii=False)
+        if estimate else
+        "\\nТЕСТОВЫЙ РАСЧЁТ ПОКА НЕ ГОТОВ: собери недостающие основные данные.\\n"
     )
 
     transcript = []
