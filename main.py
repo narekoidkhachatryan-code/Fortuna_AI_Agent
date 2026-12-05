@@ -244,6 +244,8 @@ def admin_reply(session_id: str, body: StaffReply, authorization: str | None = H
     require_admin(authorization)
     if session_id not in sessions:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    if not session_meta.get(session_id, {}).get("ai_paused"):
+        raise HTTPException(status_code=409, detail="Перехватите диалог, чтобы отвечать вручную")
     entry = {"role": "assistant", "source": "staff", "text": body.message, "created_at": now_iso()}
     sessions[session_id].append(entry)
     sessions[session_id] = sessions[session_id][-40:]
@@ -379,12 +381,59 @@ def admin_simulate_customer(session_id: str, body: StaffReply, authorization: st
     meta["updated_at"] = now
     reply = None
     if not meta.get("ai_paused"):
-        reply = "Понял вас. Спасибо за уточнение! Давайте продолжим: подскажите, пожалуйста, какой адрес объекта и на какую дату ориентироваться?"
+        if client:
+            details = session_data.setdefault(session_id, {})
+            for previous in sessions[session_id][:-1]:
+                if previous.get("role") == "user":
+                    extract_application_data(previous.get("text", ""), details)
+            extract_application_data(body.message, details)
+            pricing = load_pricing()
+            estimate = calculate_demo_estimate(details, pricing)
+            catalog_context = (
+                "\nКАТАЛОГ УСЛУГ И СОСТАВ РАБОТ (используй как источник информации):\n"
+                + json.dumps(pricing.get("services_catalog", []), ensure_ascii=False)
+            )
+            pricing_context = (
+                "\nПРАЙС-ЛИСТ (используй эти значения при ответах о стоимости; если тарифы тестовые, обязательно так и скажи):\n"
+                + json.dumps(pricing, ensure_ascii=False)
+            )
+            estimate_context = (
+                "\nТЕСТОВЫЙ РАСЧЁТ (обязательно обозначь как демонстрационный):\n"
+                + json.dumps(estimate, ensure_ascii=False)
+                if estimate else
+                "\nТЕСТОВЫЙ РАСЧЁТ ПОКА НЕ ГОТОВ: уточни только недостающие данные.\n"
+            )
+            transcript = []
+            for item in sessions[session_id][:-1][-16:]:
+                role = "Клиент" if item.get("role") == "user" else "Ты"
+                transcript.append(f"{role}: {item.get('text', '')}")
+            prompt = (
+                SYSTEM_PROMPT
+                + catalog_context
+                + pricing_context
+                + "\nСОХРАНЁННЫЕ ДАННЫЕ ЗАЯВКИ:\n"
+                + json.dumps(details, ensure_ascii=False)
+                + estimate_context
+                + "\n\nИстория диалога:\n"
+                + "\n".join(transcript)
+                + f"\nКлиент: {body.message}"
+                + "\n\nОтветь на последнее сообщение по существу. Используй каталог услуг для объяснения состава уборки, а прайс-лист — для стоимости. Не выдумывай отсутствующие условия. Не спрашивай повторно уже известные данные."
+            )
+            try:
+                response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
+                reply = (response.text or "").strip() or "Не получилось подготовить ответ. Повторите, пожалуйста, сообщение."
+                if len(sessions[session_id]) > 1:
+                    reply = remove_repeated_greeting(reply)
+            except Exception as exc:
+                print("GEMINI DEMO ERROR:", repr(exc))
+                reply = "Сейчас не удалось получить ответ от консультанта. Попробуйте ещё раз."
+        else:
+            reply = "Gemini пока не подключён. Добавьте GEMINI_API_KEY в переменные окружения."
         sessions[session_id].append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
         meta["status"] = "open"
         meta["updated_at"] = now_iso()
     sessions[session_id] = sessions[session_id][-40:]
-    return {"ok": True, "ai_replied": bool(reply)}
+    return {"ok": True, "ai_replied": bool(reply), "reply": reply}
 
 @app.get("/api/health")
 def health():
@@ -421,8 +470,10 @@ def chat(body: ChatRequest):
 
     pricing = load_pricing()
     pricing_context = (
-        "\nТарифы ниже демонстрационные, не официальные тарифы компании:\n"
+        "\nПРАЙС-ЛИСТ (источник цен; если тарифы тестовые, обязательно так и скажи):\n"
         + json.dumps(pricing, ensure_ascii=False)
+        + "\nКАТАЛОГ УСЛУГ И СОСТАВ РАБОТ (источник описания услуг):\n"
+        + json.dumps(pricing.get("services_catalog", []), ensure_ascii=False)
     )
     saved_details = json.dumps(details, ensure_ascii=False)
     estimate = calculate_demo_estimate(details, pricing)
