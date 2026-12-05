@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Dict, List
@@ -36,7 +37,7 @@ SYSTEM_PROMPT = """
 - Отвечай на языке клиента (русский, казахский, английский и др.).
 - Пиши естественно, дружелюбно и кратко, без лишних вступлений.
 - Учитывай всю историю диалога. Не спрашивай повторно то, что клиент уже сообщил.
-- Не начинай каждый ответ с приветствия.
+- Приветствуй клиента только в начале нового диалога. Если история уже содержит сообщения, не начинай ответ с «Здравствуйте», «Добрый день», «Привет» и подобных приветствий.
 - Если клиент только поздоровался, поздоровайся и спроси, какая помощь нужна.
 - Задавай по одному самому важному уточняющему вопросу за раз.
 - Для заявки постепенно уточняй: тип объекта (квартира/дом/офис), площадь в м²,
@@ -63,6 +64,18 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     session_id: str
+
+def remove_repeated_greeting(text: str) -> str:
+    """Remove a greeting accidentally repeated at the start of an ongoing chat reply."""
+    greeting = r"(?:здравствуйте|добрый день|доброе утро|добрый вечер|привет(?:ствую)?|сәлеметсіз бе|сәлем)"
+    cleaned = re.sub(
+        rf"^(?:{greeting})[!,.…\\s—:-]*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    ).lstrip()
+    return cleaned or text
+
 
 def load_pricing():
     try:
@@ -122,6 +135,9 @@ def chat(body: ChatRequest):
         reply = (response.text or "").strip()
         if not reply:
             reply = "Не получилось подготовить ответ. Повторите, пожалуйста, сообщение."
+        elif history:
+            # Enforce the no-repeated-greeting rule even if the model ignores the prompt.
+            reply = remove_repeated_greeting(reply)
 
         history.append({"role": "user", "text": body.message})
         history.append({"role": "assistant", "text": reply})
