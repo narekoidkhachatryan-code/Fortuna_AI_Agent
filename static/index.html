@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fortuna Personal — AI Assistant</title>
+  <title>Fortuna Personal — Онлайн-консультация</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -39,11 +39,9 @@
   <main class="app">
     <header>
       <div class="logo">F</div>
-      <div><h1>Fortuna Personal</h1><div class="sub">Демонстрационный AI-помощник</div></div>
+      <div><h1>Fortuna Personal</h1><div class="sub">Консультация по услугам и уборке</div></div>
     </header>
-    <section id="messages" aria-live="polite">
-      <div class="message bot">Здравствуйте! Я виртуальный помощник Fortuna Personal. Чем могу помочь?</div>
-    </section>
+    <section id="messages" aria-live="polite"></section>
     <div class="typing" id="typing"></div>
     <form id="chat-form">
       <input id="message-input" autocomplete="off" placeholder="Напишите сообщение..." maxlength="5000" required>
@@ -74,7 +72,7 @@
       if (sending || pending.length === 0) return;
       sending = true;
       const batch = pending.splice(0);
-      typing.textContent = 'Помощник печатает...';
+      typing.textContent = 'Печатает...';
       sendButton.disabled = true;
       try {
         const response = await fetch('/api/chat', {
