@@ -2,11 +2,13 @@ import json
 import os
 import re
 import uuid
+import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -29,6 +31,8 @@ client = genai.Client(api_key=api_key) if api_key else None
 # Persistent storage will be added before production/WhatsApp launch.
 sessions: Dict[str, List[dict]] = {}
 session_data: Dict[str, dict] = {}
+session_meta: Dict[str, dict] = {}
+admin_tokens = set()
 
 SYSTEM_PROMPT = """
 Ты консультант клиентского отдела клининговой компании Fortuna Personal в Астане.
@@ -63,6 +67,50 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     session_id: str
+
+class LoginRequest(BaseModel):
+    password: str
+
+class StaffReply(BaseModel):
+    message: str = Field(min_length=1, max_length=5000)
+
+class StatusUpdate(BaseModel):
+    status: str
+
+class PricingUpdate(BaseModel):
+    pricing: dict
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+def require_admin(authorization: str | None):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    token = authorization[7:]
+    if token not in admin_tokens:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+def message_source(item):
+    return item.get("source") or ("customer" if item.get("role") == "user" else "agent")
+
+def admin_conversation(session_id: str):
+    history = sessions.get(session_id, [])
+    meta = session_meta.get(session_id, {})
+    messages = [{
+        "text": x.get("text", ""),
+        "source": message_source(x),
+        "created_at": x.get("created_at"),
+    } for x in history]
+    last = history[-1] if history else {}
+    return {
+        "id": session_id,
+        "customer_name": meta.get("customer_name", "Клиент"),
+        "status": meta.get("status", "new"),
+        "updated_at": meta.get("updated_at"),
+        "last_message": last.get("text", ""),
+        "details": session_data.get(session_id, {}),
+        "messages": messages,
+    }
 
 def remove_repeated_greeting(text: str) -> str:
     """Remove a greeting accidentally repeated at the start of an ongoing chat reply."""
@@ -157,6 +205,80 @@ def load_pricing():
 def home():
     return (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
+@app.get("/admin", response_class=HTMLResponse)
+def admin_home():
+    return (STATIC_DIR / "admin.html").read_text(encoding="utf-8")
+
+@app.post("/api/admin/login")
+def admin_login(body: LoginRequest):
+    configured_password = os.getenv("ADMIN_PASSWORD")
+    if not configured_password:
+        raise HTTPException(status_code=503, detail="ADMIN_PASSWORD is not configured")
+    if not secrets.compare_digest(body.password, configured_password):
+        raise HTTPException(status_code=401, detail="Invalid password")
+    token = secrets.token_urlsafe(32)
+    admin_tokens.add(token)
+    return {"token": token}
+
+@app.get("/api/admin/conversations")
+def admin_conversations(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    items = [admin_conversation(sid) for sid in sessions]
+    items.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
+    return {"conversations": items}
+
+@app.get("/api/admin/conversations/{session_id}")
+def admin_conversation_detail(session_id: str, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"conversation": admin_conversation(session_id)}
+
+@app.post("/api/admin/conversations/{session_id}/reply")
+def admin_reply(session_id: str, body: StaffReply, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    entry = {"role": "assistant", "source": "staff", "text": body.message, "created_at": now_iso()}
+    sessions[session_id].append(entry)
+    sessions[session_id] = sessions[session_id][-40:]
+    meta = session_meta.setdefault(session_id, {})
+    meta["status"] = "open"
+    meta["updated_at"] = now_iso()
+    return {"ok": True}
+
+@app.patch("/api/admin/conversations/{session_id}/status")
+def admin_update_status(session_id: str, body: StatusUpdate, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if body.status not in ("new", "open", "closed"):
+        raise HTTPException(status_code=400, detail="Invalid status")
+    meta = session_meta.setdefault(session_id, {})
+    meta["status"] = body.status
+    meta["updated_at"] = now_iso()
+    return {"ok": True}
+
+@app.get("/api/admin/pricing")
+def admin_get_pricing(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    return {"pricing": load_pricing()}
+
+@app.put("/api/admin/pricing")
+def admin_save_pricing(body: PricingUpdate, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    PRICING_FILE.write_text(json.dumps(body.pricing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"ok": True}
+
+@app.get("/api/chat/{session_id}/staff-messages")
+def customer_staff_messages(session_id: str):
+    if session_id not in sessions:
+        return {"messages": []}
+    return {"messages": [{
+        "text": x.get("text", ""),
+        "created_at": x.get("created_at"),
+    } for x in sessions[session_id] if message_source(x) == "staff"]}
+
 @app.get("/api/health")
 def health():
     return {
@@ -171,6 +293,8 @@ def chat(body: ChatRequest):
     session_id = body.session_id or str(uuid.uuid4())
     history = sessions.setdefault(session_id, [])
     details = session_data.setdefault(session_id, {})
+    meta = session_meta.setdefault(session_id, {"customer_name": "Клиент", "status": "new"})
+    meta["updated_at"] = now_iso()
     for previous in history:
         if previous.get("role") == "user":
             extract_application_data(previous.get("text", ""), details)
@@ -225,8 +349,9 @@ def chat(body: ChatRequest):
             # Enforce the no-repeated-greeting rule even if the model ignores the prompt.
             reply = remove_repeated_greeting(reply)
 
-        history.append({"role": "user", "text": body.message})
-        history.append({"role": "assistant", "text": reply})
+        history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
+        history.append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
+        meta["updated_at"] = now_iso()
         sessions[session_id] = history[-24:]
         return ChatResponse(reply=reply, session_id=session_id)
     except Exception as exc:
