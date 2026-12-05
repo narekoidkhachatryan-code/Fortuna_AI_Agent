@@ -3,51 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fortuna Personal — Онлайн-консультация</title>
+  <meta name="theme-color" content="#f7f6f2">
+  <title>Fortuna Personal — Консультация</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; background: #f3f5f8; color: #182230;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
-    }
-    .app {
-      width: min(760px, 100%); height: min(850px, calc(100vh - 40px));
-      min-height: 520px; background: #fff; border: 1px solid #e5e9ef;
-      border-radius: 22px; box-shadow: 0 16px 50px rgba(20,35,55,.08);
-      display: flex; flex-direction: column; overflow: hidden;
-    }
-    header { padding: 20px 24px; border-bottom: 1px solid #edf0f4; display:flex; gap:12px; align-items:center; }
-    .logo { width: 42px; height: 42px; border-radius: 13px; background:#172b4d; color:#fff; display:grid; place-items:center; font-weight:800; }
-    h1 { font-size: 16px; margin:0 0 4px; }
-    .sub { color:#788496; font-size:12px; }
-    #messages { flex:1; overflow-y:auto; padding:24px; display:flex; flex-direction:column; gap:14px; }
-    .message { max-width: min(82%, 540px); padding:12px 15px; border-radius:16px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; }
-    .bot { background:#f1f4f8; align-self:flex-start; border-bottom-left-radius:5px; }
-    .user { background:#172b4d; color:white; align-self:flex-end; border-bottom-right-radius:5px; }
-    .typing { color:#7b8795; font-size:12px; padding:0 24px 10px; min-height:24px; }
-    form { display:flex; gap:10px; padding:16px; border-top:1px solid #edf0f4; }
-    input { flex:1; min-width:0; border:1px solid #dce2e9; border-radius:13px; padding:14px 15px; font-size:14px; outline:none; }
-    input:focus { border-color:#7489a8; }
-    button { border:0; background:#172b4d; color:white; border-radius:13px; padding:0 22px; font-weight:600; cursor:pointer; }
-    button:disabled { opacity:.55; cursor:default; }
-    .note { text-align:center; color:#9aa4b2; font-size:11px; padding:0 12px 12px; }
-    @media(max-width:560px) { body { padding:0; } .app { height:100vh; min-height:0; border:0; border-radius:0; } header { padding:16px; } #messages { padding:18px 14px; } .message { max-width:90%; } form { padding:12px; } button { padding:0 16px; } }
+    :root{--ink:#20251f;--muted:#858a80;--line:#e9e8e1;--paper:#fffefa;--canvas:#f7f6f2;--olive:#657454;--olive-dark:#4e5d40;--soft:#eff1e9}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#e9eddf 0,transparent 48%),var(--canvas);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:30px 22px}
+    .shell{width:min(900px,100%);min-height:min(900px,calc(100vh - 60px));background:var(--paper);border:1px solid rgba(42,49,36,.08);border-radius:26px;box-shadow:0 24px 80px rgba(44,49,37,.08);display:flex;flex-direction:column;overflow:hidden}
+    header{height:78px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:12px;background:var(--olive);color:white;display:grid;place-items:center;font-family:Georgia,serif;font-size:22px;font-weight:600}
+    .brand-name{font-size:14px;font-weight:700;letter-spacing:.12em}.brand-sub{font-size:10px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-top:4px}
+    .header-tag{font-size:11px;color:var(--olive-dark);background:var(--soft);padding:8px 12px;border-radius:30px;letter-spacing:.03em}
+    .content{width:min(700px,100%);margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0;padding:0 28px}
+    .intro{text-align:center;padding:64px 10px 34px;transition:opacity .2s,transform .2s}
+    .eyebrow{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--olive);font-weight:700;margin-bottom:17px}
+    h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,5vw,48px);font-weight:400;letter-spacing:-.035em;line-height:1.12;margin:0 auto 15px;max-width:570px}
+    .lead{font-size:14px;line-height:1.7;color:#777c72;margin:0 auto;max-width:440px}
+    .suggestions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:25px}
+    .suggestion{border:1px solid #e5e7de;background:#fff;border-radius:30px;padding:10px 15px;color:#555e4d;font-size:12px;cursor:pointer;transition:.18s}
+    .suggestion:hover{border-color:#aab49d;background:#f7f8f3;transform:translateY(-1px)}
+    #messages{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:22px 2px 28px;scroll-behavior:smooth}
+    #messages:empty{display:none}
+    .message{max-width:min(82%,560px);padding:14px 17px;border-radius:18px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;animation:appear .2s ease}
+    .bot{align-self:flex-start;background:#f1f2ec;color:#30372c;border-bottom-left-radius:5px}
+    .user{align-self:flex-end;background:var(--olive);color:white;border-bottom-right-radius:5px}
+    @keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+    .typing{min-height:22px;color:#858a80;font-size:11px;padding:0 4px}
+    .composer-wrap{padding:15px 0 13px;border-top:1px solid var(--line);margin-top:auto}
+    form{display:flex;align-items:center;gap:10px;padding:7px 8px 7px 18px;border:1px solid #e3e5dc;border-radius:18px;background:#fff;box-shadow:0 5px 18px rgba(38,45,31,.035);transition:border-color .2s,box-shadow .2s}
+    form:focus-within{border-color:#aab59c;box-shadow:0 5px 22px rgba(83,99,65,.09)}
+    input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;padding:12px 0}
+    input::placeholder{color:#a0a398}
+    button.send{width:43px;height:43px;flex:none;border:0;border-radius:13px;background:var(--olive);color:white;display:grid;place-items:center;cursor:pointer;transition:background .18s,transform .18s}
+    button.send:hover{background:var(--olive-dark);transform:translateY(-1px)}button.send:disabled{opacity:.5;cursor:default;transform:none}
+    .send svg{width:18px;height:18px}
+    .footnote{text-align:center;color:#a0a398;font-size:10px;letter-spacing:.02em;padding:0 8px 16px}
+    .hidden{display:none!important}
+    @media(max-width:600px){body{padding:0;background:var(--paper)}.shell{min-height:100vh;border:0;border-radius:0;box-shadow:none}header{height:68px;padding:0 18px}.mark{width:35px;height:35px}.header-tag{font-size:10px;padding:7px 10px}.content{padding:0 17px}.intro{padding:56px 4px 28px}h1{font-size:37px}.lead{font-size:13px}.suggestions{gap:7px}.suggestion{font-size:11px;padding:9px 12px}.message{max-width:90%;font-size:13px}.composer-wrap{padding-top:12px}form{border-radius:16px;padding-left:14px}.footnote{padding-bottom:12px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
   </style>
 </head>
 <body>
-  <main class="app">
+  <main class="shell">
     <header>
-      <div class="logo">F</div>
-      <div><h1>Fortuna Personal</h1><div class="sub">Консультация по услугам и уборке</div></div>
+      <div class="brand">
+        <div class="mark">F</div>
+        <div><div class="brand-name">FORTUNA PERSONAL</div><div class="brand-sub">Cleaning service · Astana</div></div>
+      </div>
+      <div class="header-tag">Консультация</div>
     </header>
-    <section id="messages" aria-live="polite"></section>
-    <div class="typing" id="typing"></div>
-    <form id="chat-form">
-      <input id="message-input" autocomplete="off" placeholder="Напишите сообщение..." maxlength="5000" required>
-      <button id="send-button" type="submit">Отправить</button>
-    </form>
-    <div class="note">Демонстрационная версия. Цены и условия уточняются у менеджера.</div>
+    <div class="content">
+      <section class="intro" id="intro">
+        <div class="eyebrow">FORTUNA PERSONAL</div>
+        <h1>Чистота начинается<br>с простого разговора</h1>
+        <p class="lead">Расскажите, какая уборка вам нужна. Поможем разобраться с услугами и подготовить расчёт.</p>
+        <div class="suggestions">
+          <button class="suggestion" type="button" data-message="Здравствуйте! Интересует генеральная уборка.">Генеральная уборка</button>
+          <button class="suggestion" type="button" data-message="Здравствуйте! Нужна поддерживающая уборка.">Поддерживающая уборка</button>
+          <button class="suggestion" type="button" data-message="Здравствуйте! Нужна уборка после ремонта.">После ремонта</button>
+        </div>
+      </section>
+      <section id="messages" aria-live="polite"></section>
+      <div class="typing" id="typing" aria-live="polite"></div>
+      <div class="composer-wrap">
+        <form id="chat-form">
+          <input id="message-input" autocomplete="off" placeholder="Напишите сообщение..." maxlength="5000" required>
+          <button class="send" id="send-button" type="submit" aria-label="Отправить сообщение">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7Z"/></svg>
+          </button>
+        </form>
+      </div>
+      <div class="footnote">Демонстрационная версия · Тарифы и условия уточняются у компании</div>
+    </div>
   </main>
   <script>
     const form = document.getElementById('chat-form');
@@ -55,6 +82,7 @@
     const messages = document.getElementById('messages');
     const typing = document.getElementById('typing');
     const sendButton = document.getElementById('send-button');
+    const intro = document.getElementById('intro');
     let sessionId = localStorage.getItem('fortuna_session_id') || null;
     let pending = [];
     let sendTimer = null;
@@ -66,6 +94,7 @@
       node.textContent = text;
       messages.appendChild(node);
       messages.scrollTop = messages.scrollHeight;
+      intro.classList.add('hidden');
     }
 
     async function sendPending() {
@@ -86,7 +115,7 @@
         localStorage.setItem('fortuna_session_id', sessionId);
         addMessage(data.reply, 'bot');
       } catch (error) {
-        addMessage('Не удалось связаться с помощником. Проверьте подключение и попробуйте ещё раз.', 'bot');
+        addMessage('Не удалось отправить сообщение. Проверьте подключение и попробуйте ещё раз.', 'bot');
         console.error(error);
       } finally {
         sending = false;
@@ -96,17 +125,24 @@
       }
     }
 
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      addMessage(text, 'user');
-      pending.push(text);
+    function submitMessage(text) {
+      const value = (text || '').trim();
+      if (!value) return;
+      addMessage(value, 'user');
+      pending.push(value);
       input.value = '';
       clearTimeout(sendTimer);
-      typing.textContent = 'Жду, пока вы закончите писать...';
-      // Combine quick consecutive messages into one request.
-      sendTimer = setTimeout(sendPending, 1300);
+      typing.textContent = ' ';
+      sendTimer = setTimeout(sendPending, 900);
+      input.focus();
+    }
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      submitMessage(input.value);
+    });
+    document.querySelectorAll('.suggestion').forEach(button => {
+      button.addEventListener('click', () => submitMessage(button.dataset.message));
     });
   </script>
 </body>
