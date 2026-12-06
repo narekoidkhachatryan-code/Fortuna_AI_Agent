@@ -120,6 +120,87 @@ body{background:var(--bg);color:var(--text);font-size:14px}
  .appointment-actions select{flex:1;min-width:0}
 }
 .chat-back{display:none}
+
+/* Reference-matched Fortuna mobile screens */
+@media(max-width:650px){
+ body{background:#0c1221}
+ .topbar{height:78px;padding:0 16px;background:#10182a;border-bottom:1px solid #202d43;box-shadow:0 5px 20px #05091455}
+ .brand-mark{width:48px;height:48px;border-radius:15px;font-size:23px}
+ .topbar-brand-copy strong{font-size:17px;font-weight:750;letter-spacing:-.35px}
+ .topbar-brand-copy small{font-size:9px;letter-spacing:.1em}
+ .topbar-right{margin-left:auto}
+ .live{font-size:11px!important;display:inline-flex!important;align-items:center;white-space:nowrap;background:#0c2727;border:1px solid #20554b;border-radius:15px;padding:10px 12px;color:#7ce0b7}
+ .live:before{width:8px;height:8px;margin-right:8px;flex:none}
+ .content{padding:96px 14px calc(104px + env(safe-area-inset-bottom))}
+ .view{min-height:calc(100vh - 190px)}
+ .view#view-chats>.welcome{display:flex;align-items:center;margin:0 0 15px;padding:0 1px}
+ #view-chats .welcome h2{font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:#9aa8bd;margin:0}
+ #view-chats .welcome p{display:none}
+ #view-chats .welcome>div:last-child{margin-left:auto}
+ #view-chats .welcome .badge{font-size:0;width:9px;height:9px;border-radius:50%;padding:0;background:#62d3a3}
+ #view-chats #seed-demo{display:none}
+ #view-chats .toolbar{margin:0 0 13px}
+ #view-chats .toolbar .field:first-child{width:100%;height:53px;border-radius:17px;padding:0 17px 0 48px;font-size:15px;background:#080e1b;border:1px solid #26344b}
+ #view-chats .toolbar{position:relative}
+ #view-chats .toolbar:before{content:"⌕";position:absolute;left:18px;top:7px;font-size:30px;line-height:34px;color:#91a0b5;z-index:1}
+ #view-chats #chat-filter{display:none}
+ #view-chats .chat-layout{display:block;min-height:0}
+ #view-chats .chat-list{max-height:none;overflow:visible;border:0;border-radius:0;background:transparent}
+ #view-chats .chat-list-head{padding:0 0 10px;border:0;color:#8e9bb0;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+ #view-chats .chat-list-head strong{font-size:12px}
+ #view-chats #chat-count{font-size:12px;color:#8e9bb0}
+ #view-chats #chat-items{margin:0 -14px}
+ #view-chats .chat-item{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;grid-template-rows:auto auto auto;column-gap:13px;align-items:center;min-height:112px;padding:18px 17px 16px 24px;border:0;border-bottom:1px solid #1b2639;background:transparent}
+ #view-chats .chat-item:before{content:attr(data-avatar);grid-column:1;grid-row:1/4;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#344258,#202d41);border:1px solid #3b4b63;color:#e5edf9;font-size:24px;font-weight:600}
+ #view-chats .chat-item strong{grid-column:2;grid-row:1;font-size:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #view-chats .chat-item .badge{grid-column:3;grid-row:1;font-size:0;width:10px;height:10px;padding:0;border-radius:50%;background:#61d1a1}
+ #view-chats .chat-item p{grid-column:2/4;grid-row:2;margin:7px 0 4px;font-size:14px;line-height:1.35;color:#a1aec1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #view-chats .chat-item small{grid-column:2/4;grid-row:3;font-size:11px;color:#66758c}
+ #view-chats .chat-item.selected{background:#14243a;border-left:4px solid #4ca9e8;padding-left:20px}
+ #view-chats .chat-item.selected:before{margin-left:0}
+ #view-chats .chat-layout.chat-open .chat-list{display:none}
+ #view-chats .chat-layout.chat-open .chat-detail{display:flex}
+ #view-chats .chat-detail{min-height:calc(100vh - 210px);border-radius:17px}
+ #view-chats .chat-detail-head{padding:14px;flex-direction:column;align-items:stretch}
+ #view-chats .chat-detail-head>div:last-child{width:100%}
+ #view-chats .chat-back{display:inline-flex!important;align-self:flex-start}
+ #view-chats .chat-messages{max-height:none}
+ .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));padding:9px 7px calc(9px + env(safe-area-inset-bottom));min-height:76px}
+ .bottom-nav button{font-size:11px;gap:5px}
+ .bottom-nav button .nav-icon{font-size:23px}
+ .bottom-nav button.active .nav-icon{padding:6px 12px}
+ #view-orders .welcome{margin-bottom:15px}
+ #view-orders .welcome h2{font-size:21px}
+ #view-orders .welcome p{font-size:12px}
+ #view-orders #add-order{width:100%;height:54px;font-size:16px;box-shadow:0 7px 18px #2378b744}
+ #view-orders .stats{gap:10px;margin-bottom:17px}
+ #view-orders .stat{min-height:138px;padding:17px;border-radius:19px;background:#111a2b;border:1px solid #24324a}
+ #view-orders .stat:nth-child(1){border-color:#24324a}
+ #view-orders .stat:nth-child(2){background:#0b1c20;border-color:#17483f}
+ #view-orders .stat:nth-child(3){border-color:#24324a}
+ #view-orders .stat:nth-child(4){background:#180f19;border-color:#51252b}
+ #view-orders .stat-label{font-size:13px;line-height:1.4;color:#a1aec1}
+ #view-orders .stat-value{font-size:31px;margin-top:13px}
+ #view-orders .stat:nth-child(2) .stat-value{color:#6bd8aa}
+ #view-orders .stat:nth-child(4) .stat-value{color:#f08080}
+ #view-orders .order-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #view-orders .order-filters .field:first-child{grid-column:1/-1}
+ #view-orders .order-filters .field{width:100%;min-width:0;height:48px;font-size:14px}
+ #view-orders .card:has(.order-filters){padding:16px;border-radius:19px}
+ #view-orders .quick-dates{display:flex;gap:8px;overflow-x:auto;padding:13px 0 0;margin-top:12px;border-top:1px solid #202d43}
+ #view-orders .quick-dates button{white-space:nowrap;flex:none;font-size:12px}
+ #view-orders .appointment-list{display:flex;flex-direction:column;gap:13px}
+ #view-orders .appointment-card{padding:16px;border-radius:19px;background:#111a2b;border:1px solid #26344b}
+ #view-orders .appointment-top{display:flex;align-items:center;gap:9px;padding-bottom:13px;border-bottom:1px solid #24324a}
+ #view-orders .appointment-time{background:#142d45;color:#8acfff;border:1px solid #28577a;border-radius:11px;padding:8px 12px;font-weight:700;font-size:15px}
+ #view-orders .appointment-date{font-size:12px;color:#aab8ca;flex:1}
+ #view-orders .appointment-person{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 8px}
+ #view-orders .appointment-person strong{font-size:17px}
+ #view-orders .appointment-meta{color:#91c7e9;font-size:13px;line-height:1.5}
+ #view-orders .appointment-note{margin-top:12px;background:#0b1220;border:1px solid #202d43;border-radius:13px;padding:12px;color:#aab8ca;font-size:12px;line-height:1.55}
+ #view-orders .appointment-actions{display:flex;gap:8px;margin-top:12px}
+ #view-orders .appointment-actions select{flex:1;min-width:0}
+}
 </style></head><body>
 <section class="login" id="login"><div class="login-card"><div class="brand">FORTUNA PERSONAL</div><h1>Панель управления</h1><p class="muted">Единое рабочее пространство владельца и менеджеров.</p><form id="login-form"><input class="field" id="password" type="password" placeholder="Пароль администратора" required><button class="btn" style="width:100%" type="submit">Войти в систему</button><p id="login-error" class="muted"></p></form></div></section>
 <div class="app" id="app"><aside class="sidebar"><div class="logo">FORTUNA PERSONAL<small>MANAGEMENT SYSTEM</small></div><nav class="nav">
@@ -141,7 +222,7 @@ body{background:var(--bg);color:var(--text);font-size:14px}
 
 
 <section class="view" id="view-settings"><div class="welcome"><div><h2>Настройки</h2><p>Управление рабочим пространством Fortuna Personal</p></div></div><div class="settings-grid"><div class="setting-tile"><h3>Подключение сервера</h3><p id="system-status">Проверяем соединение…</p></div><div class="setting-tile"><h3>AI-модель</h3><p id="model-status">—</p></div><div class="setting-tile"><h3>Ключ AI</h3><p id="key-status">—</p></div><div class="setting-tile"><h3>Прайс-лист</h3><p>Тарифы, минимальная стоимость и дополнительные услуги.</p><button class="btn secondary" data-goto="prices" style="margin-top:12px">Открыть прайс-лист</button></div></div><div class="card section-gap"><div class="card-head"><h3>Аккаунт администратора</h3></div><p class="muted">Выход из защищённой панели управления на этом устройстве.</p><button class="btn danger" id="settings-logout">Выйти из аккаунта</button></div></section>
-</div></main><nav class="bottom-nav" aria-label="Основная навигация"><button data-view="chats"><span class="nav-icon">▢</span><span>Чаты</span></button><button data-view="orders"><span class="nav-icon">▦</span><span>Записи</span></button><button data-view="services"><span class="nav-icon">✧</span><span>Услуги</span></button><button data-view="team"><span class="nav-icon">♧</span><span>Сотрудники</span></button><button data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button></nav></div>
+</div></main><nav class="bottom-nav" aria-label="Основная навигация"><button data-view="chats"><span class="nav-icon">▢</span><span>Чаты</span></button><button data-view="orders"><span class="nav-icon">▦</span><span>Записи</span></button><button data-view="services"><span class="nav-icon">✧</span><span>Услуги</span></button><button data-view="team"><span class="nav-icon">♧</span><span>Команда</span></button><button data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button></nav></div>
 <script>
 let token=localStorage.getItem('fortuna_admin_token')||'',poller=null,state={conversations:[],selected:null,detail:null,pricing:null,clients:[],orders:[],team:[],tableMode:false};const $=id=>document.getElementById(id),auth=()=>({'Authorization':'Bearer '+token,'Content-Type':'application/json'});
 async function api(path,opts={}){let r=await fetch(path,{...opts,headers:{...auth(),...(opts.headers||{})}});if(r.status===401){logout();throw Error('Сессия завершена')}if(!r.ok)throw Error((await r.text())||'Ошибка запроса');return r.json()}
@@ -160,7 +241,7 @@ function renderAll(){let cs=state.conversations,active=state.orders.filter(x=>![
 $('recent-table').innerHTML=cs.slice(0,7).map(c=>'<tr><td>'+esc(c.customer_name||'Клиент')+'</td><td>'+esc(c.last_message||'—').slice(0,52)+'</td><td><span class="badge '+cls(c.status)+'">'+label(c.status)+'</span></td><td>'+time(c.updated_at)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">Пока нет обращений</td></tr>';
 let stages=['Новая','Подтверждена','Назначена','Выполняется','Завершена'];$('overview-pipeline').innerHTML=stages.map(s=>'<div class="kpi-line"><span>'+s+'</span><strong>'+state.orders.filter(o=>o.status===s).length+'</strong></div>').join('');
 renderChats();renderOrders();renderTeam()}
-function renderChats(){let cs=state.conversations,q=($('chat-search')?.value||'').toLowerCase(),f=$('chat-filter')?.value||'';let filtered=cs.filter(c=>(c.customer_name+' '+c.last_message+' '+c.id).toLowerCase().includes(q)&&(!f||c.status===f));$('chat-count').textContent=filtered.length;$('chat-items').innerHTML=filtered.map(c=>'<div class="chat-item '+(state.selected===c.id?'selected':'')+'" data-id="'+esc(c.id)+'"><strong>'+esc(c.customer_name||'Клиент')+'</strong><span style="float:right" class="badge '+cls(c.status)+'">'+label(c.status)+'</span><p>'+esc(c.last_message||'Нет сообщений')+'</p><small>'+(c.ai_paused?'Менеджер отвечает': 'AI активен')+' · '+time(c.updated_at)+'</small></div>').join('')||'<div class="empty">Нет переписок</div>';document.querySelectorAll('.chat-item').forEach(el=>el.onclick=()=>selectChat(el.dataset.id))}
+function renderChats(){let cs=state.conversations,q=($('chat-search')?.value||'').toLowerCase(),f=$('chat-filter')?.value||'';let filtered=cs.filter(c=>(c.customer_name+' '+c.last_message+' '+(c.phone||'')+' '+c.id).toLowerCase().includes(q)&&(!f||c.status===f));$('chat-count').textContent=filtered.length;$('chat-items').innerHTML=filtered.map(c=>{let name=c.customer_name||'Клиент',initial=esc(name.trim().charAt(0).toUpperCase()||'К');return '<div class="chat-item '+(state.selected===c.id?'selected':'')+'" data-id="'+esc(c.id)+'" data-avatar="'+initial+'"><strong>'+esc(name)+'</strong><span class="badge '+cls(c.status)+'">'+label(c.status)+'</span><p>'+esc(c.last_message||'Нет сообщений')+'</p><small>'+esc(c.phone|| (c.ai_paused?'Менеджер отвечает':'AI активен'))+' · '+time(c.updated_at)+'</small></div>'}).join('')||'<div class="empty">Нет переписок</div>';document.querySelectorAll('.chat-item').forEach(el=>el.onclick=()=>selectChat(el.dataset.id))}
 async function selectChat(id){state.selected=id;$('view-chats').querySelector('.chat-layout').classList.add('chat-open');await loadDetail(id);renderChats()}$('chat-back').onclick=()=>{$('view-chats').querySelector('.chat-layout').classList.remove('chat-open')};
 async function loadDetail(id,show=true){try{let d=await api('/api/admin/conversations/'+encodeURIComponent(id));state.detail=d.conversation;if(show)renderDetail()}catch(e){console.error(e)}}
 function renderDetail(){let c=state.detail;if(!c)return;$('simulate-customer').disabled=!c.demo;$('detail-title').textContent=c.customer_name||'Клиент';$('detail-sub').textContent='ID '+c.id+' · '+(c.ai_paused?'Менеджер отвечает вручную':'AI отвечает автоматически');$('status-select').disabled=false;$('status-select').value=c.status;$('ai-toggle').disabled=false;$('ai-toggle').textContent=c.ai_paused?'Вернуть ИИ':'Перехватить диалог';$('ai-toggle').className=c.ai_paused?'btn secondary':'btn ghost';$('reply-text').disabled=!c.ai_paused;$('reply-send').disabled=!c.ai_paused;$('reply-text').placeholder=c.ai_paused?'Ответить клиенту от имени Fortuna Personal...':'Сначала нажмите «Перехватить диалог», чтобы отвечать вручную';$('chat-messages').innerHTML=(c.messages||[]).map(m=>'<div class="bubble '+(m.source==='customer'?'customer':m.source==='staff'?'staff':'agent')+'">'+esc(m.text)+'<time>'+(m.source==='customer'?'Клиент':m.source==='staff'?'Менеджер':'AI')+' · '+time(m.created_at)+'</time></div>').join('')||'<div class="empty">Сообщений пока нет</div>';$('chat-messages').scrollTop=$('chat-messages').scrollHeight}
