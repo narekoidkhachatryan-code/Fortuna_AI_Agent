@@ -35,7 +35,7 @@ session_meta: Dict[str, dict] = {}
 admin_tokens = set()
 
 # Demo CRM resources. Replace in-memory stores with PostgreSQL before production.
-crm_resources = {"clients": [], "orders": [], "team": []}
+crm_resources = {"clients": [], "orders": [], "team": [], "whatsapp_numbers": []}
 
 SYSTEM_PROMPT = """
 Ты консультант клиентского отдела клининговой компании Fortuna Personal в Астане.
