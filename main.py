@@ -150,7 +150,7 @@ def analyze_lead_with_ai(history: list[dict], details: dict, ai_paused: bool = F
             contents=prompt + "\n\nДАННЫЕ ДЛЯ АНАЛИЗА:\n" + json.dumps(payload, ensure_ascii=False)
         )
         raw = (response.text or "").strip()
-        raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.I)
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
         result = json.loads(raw)
         status = result.get("status")
         if status not in {"hot", "warm", "cold", "follow_up"}:
@@ -398,6 +398,15 @@ def admin_save_resource(resource: str, body: dict, authorization: str | None = H
         raise HTTPException(status_code=400, detail="items must be a list")
     crm_resources[resource] = items[:1000]
     return {"ok": True, "count": len(crm_resources[resource])}
+
+@app.post("/api/admin/conversations/{session_id}/qualification/analyze")
+def admin_analyze_qualification(session_id: str, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    analysis = update_lead_analysis(session_id)
+    return {"ok": True, "lead_analysis": analysis}
+
 
 @app.patch("/api/admin/conversations/{session_id}/qualification")
 def admin_update_qualification(session_id: str, body: dict, authorization: str | None = Header(default=None)):
