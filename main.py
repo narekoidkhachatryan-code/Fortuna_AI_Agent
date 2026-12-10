@@ -96,20 +96,95 @@ def require_admin(authorization: str | None):
 def message_source(item):
     return item.get("source") or ("customer" if item.get("role") == "user" else "agent")
 
-def classify_lead(history: list[dict], ai_paused: bool = False) -> tuple[str, str]:
-    """Conservative first-pass lead triage based on the customer's explicit wording."""
+def classify_lead_fallback(history: list[dict], ai_paused: bool = False) -> dict:
     if ai_paused:
-        return "in_progress", "Диалог перехвачен менеджером"
-    text = " ".join(x.get("text", "") for x in history if message_source(x) == "customer").lower()
-    if re.search(r"(готов\w*\s+(?:заказать|записаться)|хочу\s+(?:заказать|записаться)|оформля\w*|запишите\s+меня|можно\s+на\s+сегодня|срочно)", text):
-        return "hot", "Клиент явно готов оформить заказ или запись"
-    if re.search(r"(подумаю|позже|дороговато|дорого|сравниваю|посоветуюсь|не\s+уверен)", text):
-        return "follow_up", "Есть сомнение или отложенное решение — нужен повторный контакт"
-    if re.search(r"(не\s+интересно|не\s+нужно|отмените|не\s+буду\s+заказывать)", text):
-        return "cold", "Клиент пока отказался от предложения"
-    if re.search(r"(сколько\s+стоит|цена|стоимость|свободн\w*\s+(?:время|дата)|интересу\w*|расскажите\s+подробнее)", text):
-        return "warm", "Клиент проявляет интерес и уточняет условия"
-    return "warm", "Требуется уточнить потребность клиента"
+        return {"status":"in_progress","score":0,"confidence":1.0,"intent":"Передача менеджеру","stage":"human_handover","summary":"Диалог передан менеджеру.","reason":"AI приостановлен менеджером.","next_action":"Менеджеру продолжить диалог вручную.","objections":[],"urgency":"normal","needs_human":True}
+    return {"status":"warm","score":35,"confidence":0.2,"intent":"Не определено","stage":"discovery","summary":"Недостаточно данных для надёжной оценки.","reason":"Автоматический анализ временно недоступен.","next_action":"Уточнить задачу и желаемый результат клиента.","objections":[],"urgency":"normal","needs_human":False}
+
+
+def analyze_lead_with_ai(history: list[dict], details: dict, ai_paused: bool = False) -> dict:
+    """Use Gemini to evaluate the full conversation, not keyword matches."""
+    if ai_paused:
+        return classify_lead_fallback(history, True)
+    if not client:
+        return classify_lead_fallback(history)
+    transcript = []
+    for item in history[-30:]:
+        source = message_source(item)
+        role = "Клиент" if source == "customer" else ("Менеджер" if source == "staff" else "AI-менеджер")
+        transcript.append(f"{role}: {item.get('text', '')}")
+    prompt = """
+Ты — старший руководитель отдела продаж и CRM-аналитик компании Fortuna Personal.
+Проанализируй переписку целиком и оцени вероятность того, что клиент закажет услугу.
+Не классифицируй только по отдельным словам: учитывай контекст, ответы менеджера, возражения,
+срочность, конкретность запроса, готовность назвать параметры/дату/адрес и динамику диалога.
+Не путай вежливость или вопрос о цене с готовностью купить. Не считай клиента холодным только
+потому, что он пока не ответил. Если данных мало, ставь тёплый статус с низким score и укажи,
+что нужно выяснить. Если клиент прямо отказался — холодный. Если проявляет интерес, уточняет
+условия, сравнивает или собирает информацию — тёплый. Если есть конкретная потребность,
+сроки/параметры и явная готовность оформить — горячий. Если есть сомнение, просит подумать,
+переносит решение или пропал после предложения — нужно дожать. Если просит человека, жалуется,
+возникает конфликт или требуется нестандартное решение — needs_human=true.
+Верни только валидный JSON без Markdown со следующими полями:
+{
+ "status":"hot|warm|cold|follow_up",
+ "score":0,
+ "confidence":0.0,
+ "intent":"краткая цель клиента",
+ "stage":"new|discovery|consideration|ready_to_buy|objection|lost|human_handover",
+ "summary":"краткая сводка ситуации в 1-2 предложениях",
+ "reason":"почему присвоен этот статус",
+ "next_action":"конкретное следующее действие менеджера",
+ "objections":["только реальные возражения из переписки"],
+ "urgency":"low|normal|high",
+ "needs_human":false,
+ "missing_info":["каких важных данных не хватает"]
+}
+Оценка score: 0-100, это вероятность/сила намерения, а не гарантия продажи.
+Не придумывай факты. Отвечай на русском языке, даже если переписка на другом языке.
+"""
+    payload = {"conversation": transcript, "known_request_details": details}
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt + "\n\nДАННЫЕ ДЛЯ АНАЛИЗА:\n" + json.dumps(payload, ensure_ascii=False)
+        )
+        raw = (response.text or "").strip()
+        raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.I)
+        result = json.loads(raw)
+        status = result.get("status")
+        if status not in {"hot", "warm", "cold", "follow_up"}:
+            status = "warm"
+        score = max(0, min(100, int(result.get("score", 35))))
+        confidence = max(0.0, min(1.0, float(result.get("confidence", 0.5))))
+        return {
+            "status": status, "score": score, "confidence": confidence,
+            "intent": str(result.get("intent", "Не определено"))[:180],
+            "stage": str(result.get("stage", "discovery"))[:40],
+            "summary": str(result.get("summary", ""))[:500],
+            "reason": str(result.get("reason", ""))[:500],
+            "next_action": str(result.get("next_action", "Уточнить потребность клиента."))[:500],
+            "objections": [str(x)[:160] for x in result.get("objections", [])[:6]],
+            "urgency": result.get("urgency") if result.get("urgency") in {"low","normal","high"} else "normal",
+            "needs_human": bool(result.get("needs_human", False)),
+            "missing_info": [str(x)[:160] for x in result.get("missing_info", [])[:8]],
+        }
+    except Exception as exc:
+        print("GEMINI LEAD ANALYSIS ERROR:", repr(exc))
+        return classify_lead_fallback(history)
+
+
+def update_lead_analysis(session_id: str):
+    meta = session_meta.setdefault(session_id, {})
+    analysis = analyze_lead_with_ai(
+        sessions.get(session_id, []),
+        session_data.get(session_id, {}),
+        meta.get("ai_paused", False)
+    )
+    meta["lead_analysis"] = analysis
+    meta["lead_status"] = analysis["status"]
+    meta["lead_reason"] = analysis["reason"]
+    return analysis
 
 
 def admin_conversation(session_id: str):
@@ -127,6 +202,7 @@ def admin_conversation(session_id: str):
         "status": meta.get("status", "new"),
         "lead_status": meta.get("lead_status", "warm"),
         "lead_reason": meta.get("lead_reason", ""),
+        "lead_analysis": meta.get("lead_analysis", classify_lead_fallback(history, meta.get("ai_paused", False))),
         "ai_paused": meta.get("ai_paused", False),
         "demo": meta.get("demo", False),
         "updated_at": meta.get("updated_at"),
@@ -334,7 +410,11 @@ def admin_update_qualification(session_id: str, body: dict, authorization: str |
         raise HTTPException(status_code=400, detail="Invalid lead qualification")
     meta = session_meta.setdefault(session_id, {})
     meta["lead_status"] = lead_status
-    meta["lead_reason"] = "Изменено менеджером"
+    analysis = meta.get("lead_analysis", {})
+    analysis["status"] = lead_status
+    analysis["reason"] = "Статус вручную изменён менеджером"
+    meta["lead_analysis"] = analysis
+    meta["lead_reason"] = analysis["reason"]
     meta["updated_at"] = now_iso()
     return {"ok": True, "lead_status": lead_status}
 
@@ -467,6 +547,7 @@ def admin_simulate_customer(session_id: str, body: StaffReply, authorization: st
         meta["status"] = "open"
         meta["updated_at"] = now_iso()
     sessions[session_id] = sessions[session_id][-40:]
+    update_lead_analysis(session_id)
     return {"ok": True, "ai_replied": bool(reply), "reply": reply}
 
 @app.get("/api/health")
@@ -489,12 +570,13 @@ def chat(body: ChatRequest):
         if previous.get("role") == "user":
             extract_application_data(previous.get("text", ""), details)
     extract_application_data(body.message, details)
-    meta["lead_status"], meta["lead_reason"] = classify_lead(history + [{"role": "user", "source": "customer", "text": body.message}], meta.get("ai_paused", False))
+    
 
     if meta.get("ai_paused"):
         history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
         sessions[session_id] = history[-24:]
         meta["updated_at"] = now_iso()
+        update_lead_analysis(session_id)
         return ChatResponse(reply="", session_id=session_id)
 
     if not client:
@@ -552,6 +634,7 @@ def chat(body: ChatRequest):
         history.append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
         meta["updated_at"] = now_iso()
         sessions[session_id] = history[-24:]
+        update_lead_analysis(session_id)
         return ChatResponse(reply=reply, session_id=session_id)
     except Exception as exc:
         print("GEMINI ERROR:", repr(exc))
