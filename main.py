@@ -497,8 +497,8 @@ def admin_seed_demo(authorization: str | None = Header(default=None)):
 @app.post("/api/admin/conversations/{session_id}/simulate")
 def admin_simulate_customer(session_id: str, body: StaffReply, authorization: str | None = Header(default=None)):
     require_admin(authorization)
-    if session_id not in sessions or not session_meta.get(session_id, {}).get("demo"):
-        raise HTTPException(status_code=404, detail="Demo conversation not found")
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     now = now_iso()
     sessions[session_id].append({"role": "user", "source": "customer", "text": body.message, "created_at": now})
     meta = session_meta[session_id]
