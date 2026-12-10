@@ -109,6 +109,8 @@ def admin_conversation(session_id: str):
         "id": session_id,
         "customer_name": meta.get("customer_name", "Клиент"),
         "status": meta.get("status", "new"),
+        "lead_status": meta.get("lead_status", "warm"),
+        "lead_reason": meta.get("lead_reason", ""),
         "ai_paused": meta.get("ai_paused", False),
         "demo": meta.get("demo", False),
         "updated_at": meta.get("updated_at"),
@@ -304,6 +306,22 @@ def admin_save_resource(resource: str, body: dict, authorization: str | None = H
         raise HTTPException(status_code=400, detail="items must be a list")
     crm_resources[resource] = items[:1000]
     return {"ok": True, "count": len(crm_resources[resource])}
+
+@app.patch("/api/admin/conversations/{session_id}/qualification")
+def admin_update_qualification(session_id: str, body: dict, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    lead_status = body.get("lead_status")
+    allowed = {"hot", "warm", "cold", "in_progress", "follow_up"}
+    if lead_status not in allowed:
+        raise HTTPException(status_code=400, detail="Invalid lead qualification")
+    meta = session_meta.setdefault(session_id, {})
+    meta["lead_status"] = lead_status
+    meta["lead_reason"] = "Изменено менеджером"
+    meta["updated_at"] = now_iso()
+    return {"ok": True, "lead_status": lead_status}
+
 
 @app.patch("/api/admin/conversations/{session_id}/ai")
 def admin_toggle_ai(session_id: str, body: dict, authorization: str | None = Header(default=None)):
