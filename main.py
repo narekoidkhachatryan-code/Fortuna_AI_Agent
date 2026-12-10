@@ -346,6 +346,7 @@ def admin_reply(session_id: str, body: StaffReply, authorization: str | None = H
     meta = session_meta.setdefault(session_id, {})
     meta["status"] = "open"
     meta["updated_at"] = now_iso()
+    update_lead_analysis(session_id)
     return {"ok": True}
 
 @app.patch("/api/admin/conversations/{session_id}/status")
