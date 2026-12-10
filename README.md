@@ -1,6 +1,6 @@
 # Fortuna Personal AI Assistant — MVP
 
-A small browser-chat MVP built with FastAPI and Gemini. WhatsApp is not connected yet.
+A browser-chat CRM built with FastAPI and Gemini, with an optional WAHA WhatsApp webhook integration.
 
 ## Features
 - Browser chat interface.
@@ -44,5 +44,7 @@ A small browser-chat MVP built with FastAPI and Gemini. WhatsApp is not connecte
 
 ## Important MVP limitations
 - Chat history is in server memory and resets when the server restarts.
-- There is no persistent lead storage, manager handoff, authentication, or WhatsApp integration yet.
-- Do not use this MVP as a production customer channel until those features and company data are reviewed.
+- WAHA integration: `POST /api/webhooks/waha` receives incoming `message` events for the configured session, runs the existing Gemini chat flow, and sends the reply through WAHA `POST /api/sendText`.
+- Configure `WAHA_SESSION` (default `test`), `WAHA_WEBHOOK_SECRET`, `WAHA_BASE_URL`, and `WAHA_API_KEY` in the CRM hosting environment. `WAHA_BASE_URL` must be an HTTPS address reachable from the hosted CRM (for a WAHA instance on a laptop, use a secure HTTPS tunnel; `localhost` will not work from Render).
+- Configure the WAHA session webhook to call `https://YOUR-CRM-DOMAIN/api/webhooks/waha`, subscribe to `message`, and send the `X-Fortuna-Webhook-Secret` custom header with the same `WAHA_WEBHOOK_SECRET` value.
+- Conversation history and webhook de-duplication are still in memory and reset on server restart/redeploy. Add persistent storage before production use.
