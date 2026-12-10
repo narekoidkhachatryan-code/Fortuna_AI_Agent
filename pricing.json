@@ -11,12 +11,8 @@
     "dishwashing": 3000,
     "oven_inside": 4000,
     "microwave_inside": 3000,
-    "chandelier": "3000–10000",
     "inside_cabinets": 5000,
-    "curtains_laundry": "По запросу, дополнительная услуга",
-    "sofa_seat": 6000,
-    "dry_cleaning_per_sqm": 1200,
-    "windows_per_sqm_from": 600
+    "sofa_seat": 6000
   },
   "services_catalog": [
     {
