@@ -652,3 +652,6 @@ def chat(body: ChatRequest):
             reply="Сейчас не удалось получить ответ. Попробуйте ещё раз через минуту.",
             session_id=session_id,
         )
+
+from waha_integration import router as waha_router
+app.include_router(waha_router)
