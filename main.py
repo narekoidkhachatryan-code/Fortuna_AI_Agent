@@ -340,6 +340,13 @@ def admin_reply(session_id: str, body: StaffReply, authorization: str | None = H
         raise HTTPException(status_code=404, detail="Conversation not found")
     if not session_meta.get(session_id, {}).get("ai_paused"):
         raise HTTPException(status_code=409, detail="Перехватите диалог, чтобы отвечать вручную")
+    if session_id.startswith("whatsapp:"):
+        from waha_integration import _send_waha_text
+        whatsapp_chat_id = session_id[len("whatsapp:"):]
+        try:
+            _send_waha_text(whatsapp_chat_id, body.message)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail="Не удалось отправить сообщение в WhatsApp") from exc
     entry = {"role": "assistant", "source": "staff", "text": body.message, "created_at": now_iso()}
     sessions[session_id].append(entry)
     sessions[session_id] = sessions[session_id][-40:]
