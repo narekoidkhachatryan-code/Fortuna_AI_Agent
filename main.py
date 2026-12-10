@@ -96,6 +96,22 @@ def require_admin(authorization: str | None):
 def message_source(item):
     return item.get("source") or ("customer" if item.get("role") == "user" else "agent")
 
+def classify_lead(history: list[dict], ai_paused: bool = False) -> tuple[str, str]:
+    """Conservative first-pass lead triage based on the customer's explicit wording."""
+    if ai_paused:
+        return "in_progress", "Диалог перехвачен менеджером"
+    text = " ".join(x.get("text", "") for x in history if message_source(x) == "customer").lower()
+    if re.search(r"(готов\w*\s+(?:заказать|записаться)|хочу\s+(?:заказать|записаться)|оформля\w*|запишите\s+меня|можно\s+на\s+сегодня|срочно)", text):
+        return "hot", "Клиент явно готов оформить заказ или запись"
+    if re.search(r"(подумаю|позже|дороговато|дорого|сравниваю|посоветуюсь|не\s+уверен)", text):
+        return "follow_up", "Есть сомнение или отложенное решение — нужен повторный контакт"
+    if re.search(r"(не\s+интересно|не\s+нужно|отмените|не\s+буду\s+заказывать)", text):
+        return "cold", "Клиент пока отказался от предложения"
+    if re.search(r"(сколько\s+стоит|цена|стоимость|свободн\w*\s+(?:время|дата)|интересу\w*|расскажите\s+подробнее)", text):
+        return "warm", "Клиент проявляет интерес и уточняет условия"
+    return "warm", "Требуется уточнить потребность клиента"
+
+
 def admin_conversation(session_id: str):
     history = sessions.get(session_id, [])
     meta = session_meta.get(session_id, {})
@@ -473,6 +489,7 @@ def chat(body: ChatRequest):
         if previous.get("role") == "user":
             extract_application_data(previous.get("text", ""), details)
     extract_application_data(body.message, details)
+    meta["lead_status"], meta["lead_reason"] = classify_lead(history + [{"role": "user", "source": "customer", "text": body.message}], meta.get("ai_paused", False))
 
     if meta.get("ai_paused"):
         history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
