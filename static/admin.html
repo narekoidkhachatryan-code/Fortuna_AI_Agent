@@ -259,6 +259,20 @@ td{padding:12px 9px;border-bottom:1px solid var(--line);font-size:12px;line-heig
  .chat-icon-btn{width:34px;min-width:34px;padding:5px!important}
  .bottom-nav{display:none}
 }
+
+/* Keep contact names on one line in the conversation header */
+.chat-person{flex:1 1 0;min-width:0}
+.chat-person-copy{flex:1 1 0;width:0;max-width:100%;min-width:0;overflow:hidden}
+.chat-person-copy strong{display:block;width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
+.chat-person-copy .muted{display:block;width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.chat-head-actions{flex:0 0 auto;min-width:0}
+@media(max-width:650px){
+ .chat-person{flex:1 1 0;min-width:0}
+ .chat-person-copy{flex:1 1 0;width:0;min-width:0}
+ .chat-person-copy strong,.chat-person-copy .muted{white-space:nowrap;word-break:keep-all;overflow-wrap:normal}
+ .chat-head-actions{flex:0 0 auto}
+}
+
 </style></head><body>
 <section class="login" id="login"><div class="login-card"><div class="brand">FORTUNA PERSONAL</div><h1>Панель управления</h1><p class="muted">Единое рабочее пространство владельца и менеджеров.</p><form id="login-form"><input class="field" id="password" type="password" placeholder="Пароль администратора" required><button class="btn" style="width:100%" type="submit">Войти в систему</button><p id="login-error" class="muted"></p></form></div></section>
 <div class="app" id="app"><aside class="sidebar"><div class="logo">FORTUNA PERSONAL<small>MANAGEMENT SYSTEM</small></div><nav class="nav">
