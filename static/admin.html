@@ -478,6 +478,131 @@ td{color:#34453d!important;border-bottom:1px solid #edf1ec!important}
  .reply textarea{background:#fff!important}
 }
 
+
+/* Layout repair v2: prevent clipping, collisions and overflow across all CRM views */
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{line-height:1.5}
+.app,.main,.content,.view,.card,.stat,.chat-layout,.chat-list,.chat-detail,.setting-tile,.service-card,.appointment-card,.kanban-col{min-width:0}
+.main{width:auto;max-width:calc(100% - 246px)}
+.content{width:100%;max-width:1550px;margin:0 auto}
+.view{width:100%;max-width:100%}
+.welcome{align-items:flex-start;flex-wrap:wrap}
+.welcome>div{min-width:0;flex:1 1 240px}
+.welcome h2,.card h3,.stat-label,.stat-note,.service-card h4,.setting-tile h3{overflow-wrap:anywhere;word-break:normal;line-height:1.35}
+.welcome p,.muted,.note,.service-card p,.setting-tile p,.appointment-note,.order-card p{overflow-wrap:anywhere;word-break:normal;line-height:1.55}
+.card-head{min-width:0;flex-wrap:wrap;align-items:center}
+.card-head>*{min-width:0;max-width:100%}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat{min-width:0;overflow:hidden}
+.stat-label,.stat-note{white-space:normal;overflow-wrap:anywhere}
+.stat-value{line-height:1.15;overflow-wrap:anywhere}
+.grid-two{grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr)}
+.card,.stat,.setting-tile,.service-card,.appointment-card{overflow:hidden}
+button,.btn{max-width:100%;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+.field,select.field,input.field,textarea.field{max-width:100%;min-width:0}
+.form-grid,.settings-grid,.service-grid,.wa-number-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-field,.form-field>*{min-width:0;max-width:100%}
+.catalog-row{grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(90px,.7fr) auto}
+.catalog-row>*{min-width:0}
+.table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+table{width:100%;min-width:650px}
+td,th{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.chat-layout{grid-template-columns:minmax(230px,.78fr) minmax(0,1.6fr);width:100%;max-width:100%}
+.chat-list,.chat-detail{min-width:0;max-width:100%}
+.chat-detail-head{min-width:0;flex-wrap:wrap}
+.chat-person{min-width:0;flex:1 1 170px}
+.chat-person-copy{min-width:0;max-width:100%}
+.chat-person-copy strong,.chat-person-copy #detail-sub{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chat-head-actions{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.chat-head-actions .btn{min-width:0;max-width:100%;white-space:normal}
+.chat-messages{min-width:0;overflow-x:hidden}
+.bubble{min-width:0;max-width:min(85%,620px);overflow-wrap:anywhere;word-break:break-word}
+.reply{min-width:0;max-width:100%;align-items:flex-end}
+.reply textarea{min-width:0;max-width:100%;width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.reply .btn{flex:0 1 auto;min-width:70px}
+.lead-insights{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.lead-insight,.lead-analysis-main>div{min-width:0;overflow-wrap:anywhere}
+.lead-analysis-main{grid-template-columns:repeat(2,minmax(0,1fr))}
+.appointment-top,.appointment-person,.appointment-actions{min-width:0;flex-wrap:wrap}
+.appointment-date{min-width:0;overflow-wrap:anywhere}
+.appointment-actions select{min-width:0;max-width:100%}
+.kanban{grid-template-columns:repeat(4,minmax(210px,1fr));max-width:100%;overflow-x:auto}
+.order-card{min-width:0;overflow-wrap:anywhere}
+#view-settings .card-head{align-items:flex-start}
+#view-settings .card-head .badge{white-space:normal;text-align:center}
+#wa-save-status{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+#view-prices h3{line-height:1.35;overflow-wrap:anywhere}
+.bottom-nav button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1050px){
+ .main{margin-left:76px;max-width:calc(100% - 76px)}
+ .grid-two{grid-template-columns:minmax(0,1fr)}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .content{padding:18px 14px calc(100px + env(safe-area-inset-bottom))!important}
+ .welcome{gap:12px}
+ .welcome>div{flex:1 1 100%}
+ .welcome>.btn,.welcome>button{width:100%}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat{padding:15px;min-height:0}
+ .stat-label{font-size:12px}
+ .stat-value{font-size:27px}
+ .stat-note{font-size:11px}
+ .card{padding:15px}
+ .card-head{align-items:flex-start}
+ .card-head h3{flex:1 1 100%}
+ .card-head .btn{flex:0 1 auto}
+ .form-grid,.settings-grid,.service-grid,.wa-number-grid{grid-template-columns:minmax(0,1fr)}
+ .catalog-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .catalog-row>*{width:100%;min-width:0}
+ .chat-layout{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+ .chat-list{max-height:260px;overflow-y:auto}
+ .chat-detail{height:auto;min-height:470px}
+ .chat-detail-head{align-items:center;gap:8px;padding:11px!important}
+ .chat-person{flex:1 1 150px;gap:7px}
+ .chat-avatar{width:36px!important;height:36px!important;flex:0 0 36px!important}
+ .chat-person-copy strong{font-size:13px!important}
+ .chat-person-copy #detail-sub{font-size:10px!important}
+ .chat-head-actions{flex:0 1 auto;gap:5px}
+ .chat-head-actions .btn{font-size:10px;padding:7px 8px!important}
+ .chat-messages{min-height:280px;max-height:55dvh!important;padding:13px}
+ .bubble{max-width:90%;font-size:13px}
+ .reply{padding:9px;gap:7px}
+ .reply textarea{min-height:44px;font-size:16px}
+ .reply .btn{min-width:0;padding:9px 11px!important;font-size:12px}
+ #customer-test-form:not([hidden]){display:flex;flex-direction:column;gap:8px}
+ #customer-test-form textarea{width:100%;min-height:58px}
+ #customer-test-form .composer-actions{display:flex;width:100%;justify-content:flex-end;gap:8px}
+ .lead-insights{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+ .lead-analysis-main{grid-template-columns:minmax(0,1fr);gap:8px}
+ .order-filters{grid-template-columns:minmax(0,1fr)!important}
+ .order-filters>*{grid-column:auto!important;width:100%;min-width:0}
+ .quick-dates{max-width:100%;overflow-x:auto}
+ .appointment-card{padding:14px}
+ .appointment-top{align-items:flex-start}
+ .appointment-person{align-items:flex-start;flex-direction:column}
+ .appointment-actions{display:flex;flex-wrap:wrap}
+ .appointment-actions select{flex:1 1 100%}
+ .appointment-actions .btn{flex:1 1 auto}
+ .kanban{grid-template-columns:repeat(4,minmax(220px,1fr))}
+ .table-wrap table{min-width:680px}
+ .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+ .bottom-nav button{font-size:10px;padding:5px 1px}
+}
+@media(max-width:390px){
+ .content{padding-left:10px!important;padding-right:10px!important}
+ .stats{gap:7px}
+ .stat{padding:12px}
+ .stat-value{font-size:24px}
+ .chat-detail-head{flex-wrap:wrap}
+ .chat-person{flex:1 1 100%}
+ .chat-head-actions{width:100%;justify-content:flex-end}
+ .chat-head-actions .btn{flex:1 1 0}
+ .bottom-nav button{font-size:9px}
+}
+
 </style></head><body>
 <section class="login" id="login"><div class="login-card"><div class="brand">FORTUNA PERSONAL</div><h1>Панель управления</h1><p class="muted">Единое рабочее пространство владельца и менеджеров.</p><form id="login-form"><input class="field" id="password" type="password" placeholder="Пароль администратора" required><button class="btn" style="width:100%" type="submit">Войти в систему</button><p id="login-error" class="muted"></p></form></div></section>
 <div class="app" id="app"><aside class="sidebar"><div class="logo">FORTUNA PERSONAL<small>MANAGEMENT SYSTEM</small></div><nav class="nav">
@@ -558,5 +683,5 @@ $('save-prices').onclick=async()=>{state.pricing.minimum_order_price=Number($('m
 function renderWhatsAppNumbers(){const list=state.whatsappNumbers||[];for(let i=0;i<3;i++){const item=list[i]||{};if($('wa-name-'+i))$('wa-name-'+i).value=item.name||'';if($('wa-phone-'+i))$('wa-phone-'+i).value=item.phone||''}}
 $('save-wa-numbers').onclick=async()=>{const items=[];for(let i=0;i<3;i++){const name=$('wa-name-'+i).value.trim(),phone=$('wa-phone-'+i).value.trim();if(name||phone)items.push({slot:i+1,name,phone,status:'not_connected'})}try{await api('/api/admin/resources/whatsapp_numbers',{method:'PUT',body:JSON.stringify({items})});state.whatsappNumbers=items;$('wa-save-status').textContent='Сохранено';}catch(e){$('wa-save-status').textContent='Ошибка: '+e.message}};
 async function checkHealth(){try{let h=await fetch('/api/health').then(r=>r.json());$('system-status').textContent=h.status==='ok'?'Сервер доступен':'Проблема соединения';$('model-status').textContent=h.model||'—';$('key-status').textContent=h.gemini_configured?'Подключён':'Не задан';$('key-status').className='badge '+(h.gemini_configured?'green':'gray')}catch(e){$('system-status').textContent='Сервер недоступен'}}
-const savedTheme=localStorage.getItem('fortuna_theme')||'dark';document.documentElement.dataset.theme=savedTheme;function syncThemeButton(){const b=$('theme-toggle');if(b)b.textContent=document.documentElement.dataset.theme==='light'?'☾ Тёмная':'☀ Светлая'}$('theme-toggle').onclick=()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;localStorage.setItem('fortuna_theme',next);syncThemeButton()};syncThemeButton();if(token)appView();else loginView();
+const savedTheme=localStorage.getItem('fortuna_theme_v2')||'light';document.documentElement.dataset.theme=savedTheme;function syncThemeButton(){const b=$('theme-toggle');if(b)b.textContent=document.documentElement.dataset.theme==='light'?'☾ Тёмная':'☀ Светлая'}$('theme-toggle').onclick=()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;localStorage.setItem('fortuna_theme_v2',next);syncThemeButton()};syncThemeButton();if(token)appView();else loginView();
 </script></body></html>
