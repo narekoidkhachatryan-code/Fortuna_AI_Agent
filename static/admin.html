@@ -87,13 +87,13 @@ td{padding:12px 9px;border-bottom:1px solid var(--line);font-size:12px;line-heig
 .chat-item p{margin:6px 0;color:var(--muted);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-item small{color:var(--muted);font-size:10px}
 .chat-detail{display:flex;flex-direction:column;min-height:570px;overflow:hidden;min-width:0}
-.chat-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
-.chat-person{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
+.chat-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.chat-person{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 100%}
 .chat-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:14px;background:#edf3ed;color:var(--gold);display:grid;place-items:center;font-weight:700}
 .chat-person-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
-.chat-person-copy strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.chat-person-copy strong{font-size:14px;line-height:1.3;white-space:nowrap;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal}
 .chat-person-copy .muted{font-size:11px;overflow-wrap:anywhere}
-.chat-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.chat-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:1 1 100%;min-width:0;flex-wrap:wrap}
 .chat-icon-btn{min-height:38px;padding:8px 11px;font-size:12px}
 .chat-messages{padding:17px;display:flex;flex-direction:column;gap:11px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:260px;max-height:460px;min-width:0}
 .bubble{max-width:min(82%,620px);min-width:0;padding:11px 13px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
