@@ -52,7 +52,7 @@ img,svg{max-width:100%}
 .view.active{display:block}
 .welcome{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px;min-width:0}
 .welcome>div{min-width:0}
-.welcome h2{font-size:28px;line-height:1.2;letter-spacing:-.035em;margin:0 0 7px;font-weight:750;overflow-wrap:anywhere}
+.welcome h2{font-size:28px;line-height:1.25;letter-spacing:0;margin:0 0 7px;font-weight:750;overflow-wrap:anywhere}
 .welcome p{color:var(--muted);margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:17px}
 .stat,.card,.chat-list,.chat-detail{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-width:0}
@@ -81,6 +81,7 @@ td{padding:12px 9px;border-bottom:1px solid var(--line);font-size:12px;line-heig
 .chat-list-head,.chat-detail-head{padding:14px;border-bottom:1px solid var(--line)}
 .chat-list-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .chat-item{padding:14px 15px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}.chat-item-top{display:flex;align-items:center;gap:10px;min-width:0}.chat-item-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:13px;background:#eaf1eb;color:var(--gold);display:grid;place-items:center;font-size:14px;font-weight:750}.chat-item-main{min-width:0;flex:1}.chat-item-main strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team-avatar{display:inline-grid;place-items:center;width:34px;height:34px;margin-right:9px;border-radius:11px;background:#eaf1eb;color:var(--gold);font-size:15px;vertical-align:middle}
+#view-team td{font-size:14px;line-height:1.6;letter-spacing:.15px;padding:15px 11px}#view-team td strong{font-size:14px;letter-spacing:.2px;font-weight:650}#view-team .btn{letter-spacing:.1px}
 .chat-item:hover,.chat-item.selected{background:var(--panel2)}
 .chat-item strong{font-size:13px;line-height:1.35;display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .chat-item p{margin:6px 0;color:var(--muted);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
