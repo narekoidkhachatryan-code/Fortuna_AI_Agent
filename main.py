@@ -271,6 +271,10 @@ def extract_application_data(text: str, data: dict) -> dict:
     if bathrooms:
         data["bathrooms"] = int(bathrooms.group(1))
 
+    name_match = re.search(r"(?:меня\s+зовут|моё\s+имя|мое\s+имя|я\s*[—-])\s*([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z-]{1,40}(?:\s+[А-ЯЁA-Z][А-ЯЁа-яёA-Za-z-]{1,40})?)", text, re.I)
+    if name_match:
+        data["customer_name"] = name_match.group(1).strip()
+
     # Capture explicit location/date details from the customer's messages.
     address_match = re.search(r"(?:адрес(?:\s+объекта)?|находит(?:ся|ся\s+по\s+адресу)|по\s+адресу)\s*[:—-]?\s*([^\n,.!?]{5,180})", text, re.I)
     if address_match:
@@ -323,7 +327,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
 
     details = session_data.get(session_id, {})
     phone = chat_id.removesuffix("@s.whatsapp.net")
-    name = customer_name or session_meta.get(session_id, {}).get("customer_name")
+    name = customer_name or details.get("customer_name") or session_meta.get(session_id, {}).get("customer_name")
     required = {
         "тип объекта": details.get("property_type"),
         "тип уборки": details.get("cleaning_type_label") or details.get("cleaning_type"),
