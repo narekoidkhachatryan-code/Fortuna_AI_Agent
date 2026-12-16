@@ -331,7 +331,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         re.I,
     )
     simple_yes = re.fullmatch(r"\s*(да|верно|правильно|всё\s+верно|все\s+верно)\s*[.!]?", last_customer_text, re.I)
-    asked_to_confirm = re.search(r"(подтвердите|всё\s+верно\?|все\s+верно\?)", last_agent_text, re.I)
+    asked_to_confirm = re.search(r"(подтвердите|всё\\s+верно\\?|все\\s+верно\\?)", previous_agent_text, re.I)
     if not explicit_confirm and not (simple_yes and asked_to_confirm):
         return None
 
