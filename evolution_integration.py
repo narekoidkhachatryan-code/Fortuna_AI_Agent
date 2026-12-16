@@ -20,7 +20,9 @@ def _configured_instances() -> set[str]:
 
 def _send_evolution_text(chat_id: str, text: str, instance: str | None = None) -> None:
     base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
-    api_key = os.getenv("EVOLUTION_API_KEY", "")
+    # Prefer the Evolution global key so every configured manager instance
+    # can send replies; fall back to an instance key if no global key is set.
+    api_key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip() or os.getenv("EVOLUTION_API_KEY", "").strip()
     instance = instance or os.getenv("EVOLUTION_INSTANCE", "")
     if not base_url or not api_key or not instance:
         raise RuntimeError("Evolution API environment is not fully configured")
