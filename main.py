@@ -623,8 +623,13 @@ def _evolution_slot(slot: str):
         raise HTTPException(status_code=503, detail="Owner Evolution instance is not configured")
     return item, instance
 
-def _evolution_request(method: str, path: str, payload: dict | None = None):
+def _evolution_request(method: str, path: str, payload: dict | None = None, global_auth: bool = False):
     base, key = _evolution_config()
+    # Evolution requires the GLOBAL AUTHENTICATION_API_KEY for administrative
+    # operations such as POST /instance/create. Instance-scoped requests keep
+    # using EVOLUTION_API_KEY, preserving the existing owner connection.
+    if global_auth:
+        key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip() or key
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
     request = Request(f"{base}{path}", data=data, headers={"apikey": key, "Accept": "application/json", "Content-Type": "application/json"}, method=method)
     try:
@@ -656,7 +661,7 @@ def _evolution_connection(slot: str, create: bool = False):
             "groupsIgnore": True,
             "webhook": {"url": webhook_url, "byEvents": False, "base64": False, "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"]}
         }
-        _evolution_request("POST", "/instance/create", create_payload)
+        _evolution_request("POST", "/instance/create", create_payload, global_auth=True)
         state_payload = _evolution_request("GET", f"/instance/connectionState/{instance}")
         connection = state_payload.get("instance", {}) if isinstance(state_payload, dict) else {}
         state = connection.get("state", "unknown") if isinstance(connection, dict) else "unknown"
