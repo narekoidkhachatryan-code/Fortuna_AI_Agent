@@ -9,23 +9,25 @@ from fastapi import APIRouter, Header, HTTPException, Query
 
 router = APIRouter()
 _completed_message_ids: set[str] = set()
-_pending_replies: dict[str, tuple[str, str]] = {}
+_pending_replies: dict[str, tuple[str, str, str]] = {}
 
 
-def _send_evolution_text(chat_id: str, text: str) -> None:
+def _configured_instances() -> set[str]:
+    names = {os.getenv("EVOLUTION_INSTANCE", "")}
+    names.update(os.getenv(f"EVOLUTION_MANAGER_{i}_INSTANCE", "") or f"fortuna_manager{i}" for i in range(1, 5))
+    return {name for name in names if name}
+
+
+def _send_evolution_text(chat_id: str, text: str, instance: str | None = None) -> None:
     base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
     api_key = os.getenv("EVOLUTION_API_KEY", "")
-    instance = os.getenv("EVOLUTION_INSTANCE", "")
+    instance = instance or os.getenv("EVOLUTION_INSTANCE", "")
     if not base_url or not api_key or not instance:
         raise RuntimeError("Evolution API environment is not fully configured")
-
-    number = chat_id
-    if number.endswith("@s.whatsapp.net"):
-        number = number.removesuffix("@s.whatsapp.net")
+    number = chat_id.removesuffix("@s.whatsapp.net") if chat_id.endswith("@s.whatsapp.net") else chat_id
     body = json.dumps({"number": number, "text": text}, ensure_ascii=False).encode("utf-8")
     request = Request(
-        f"{base_url}/message/sendText/{instance}",
-        data=body,
+        f"{base_url}/message/sendText/{instance}", data=body,
         headers={"apikey": api_key, "Content-Type": "application/json", "Accept": "application/json"},
         method="POST",
     )
@@ -49,33 +51,27 @@ def _extract_text(message: dict) -> str:
 
 
 @router.post("/api/webhooks/evolution")
-def receive_evolution_event(
-    event: dict,
-    secret: str | None = Query(default=None),
-):
+def receive_evolution_event(event: dict, secret: str | None = Query(default=None)):
     expected_secret = os.getenv("EVOLUTION_WEBHOOK_SECRET", "")
     if expected_secret and (not secret or not secrets.compare_digest(secret, expected_secret)):
         raise HTTPException(status_code=401, detail="Invalid webhook secret")
 
+    instance = str(event.get("instance") or "")
+    if instance not in _configured_instances():
+        return {"ok": True, "ignored": "unknown_instance"}
     event_name = str(event.get("event", "")).lower().replace("_", ".")
     if event_name != "messages.upsert":
         return {"ok": True, "ignored": "event"}
-
-    expected_instance = os.getenv("EVOLUTION_INSTANCE", "")
-    if expected_instance and event.get("instance") != expected_instance:
-        return {"ok": True, "ignored": "instance"}
 
     data = event.get("data") or {}
     key = data.get("key") or {}
     if key.get("fromMe") is True:
         return {"ok": True, "ignored": "outgoing"}
-
     chat_id = key.get("remoteJid")
     if not isinstance(chat_id, str) or not chat_id:
         return {"ok": True, "ignored": "missing_chat_id"}
     if chat_id.endswith(("@g.us", "@newsletter", "@broadcast")) or chat_id == "status@broadcast":
         return {"ok": True, "ignored": "non_direct_chat"}
-
     message = data.get("message") or {}
     message_text = _extract_text(message)
     if not message_text:
@@ -83,42 +79,47 @@ def receive_evolution_event(
 
     raw_message_id = key.get("id")
     message_id = str(raw_message_id or hashlib.sha256(
-        f"{event.get('instance')}|{chat_id}|{data.get('messageTimestamp')}|{message_text}".encode("utf-8")
+        f"{instance}|{chat_id}|{data.get('messageTimestamp')}|{message_text}".encode("utf-8")
     ).hexdigest())
-    if message_id in _completed_message_ids:
+    dedupe_key = f"{instance}:{message_id}"
+    if dedupe_key in _completed_message_ids:
         return {"ok": True, "duplicate": True}
 
-    pending = _pending_replies.get(message_id)
+    session_id = f"whatsapp:{instance}:{chat_id}"
+    pending = _pending_replies.get(dedupe_key)
     if pending:
-        chat_id, reply_text = pending
+        _, chat_id, reply_text = pending
     else:
         from main import ChatRequest, chat, session_meta
-        session_id = f"whatsapp:{chat_id}"
         response = chat(ChatRequest(message=message_text, session_id=session_id))
         reply_text = response.reply or ""
         sender_name = data.get("pushName")
+        meta = session_meta.setdefault(session_id, {})
+        meta.update({"whatsapp_instance": instance, "whatsapp_chat_id": chat_id, "whatsapp_slot": instance})
         if sender_name:
-            session_meta.setdefault(session_id, {})["customer_name"] = str(sender_name)[:120]
+            meta["customer_name"] = str(sender_name)[:120]
         if not reply_text:
-            _completed_message_ids.add(message_id)
+            _completed_message_ids.add(dedupe_key)
             return {"ok": True, "ai_paused": True}
-        _pending_replies[message_id] = (chat_id, reply_text)
+        _pending_replies[dedupe_key] = (instance, chat_id, reply_text)
 
     try:
-        _send_evolution_text(chat_id, reply_text)
+        _send_evolution_text(chat_id, reply_text, instance=instance)
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    _pending_replies.pop(message_id, None)
+    _pending_replies.pop(dedupe_key, None)
     try:
         from main import sync_whatsapp_order, session_meta
         sender_name = data.get("pushName")
+        meta = session_meta.setdefault(session_id, {})
+        meta.update({"whatsapp_instance": instance, "whatsapp_chat_id": chat_id, "whatsapp_slot": instance})
         if sender_name:
-            session_meta.setdefault(f"whatsapp:{chat_id}", {})["customer_name"] = str(sender_name)[:120]
-        sync_whatsapp_order(f"whatsapp:{chat_id}", chat_id, str(sender_name)[:120] if sender_name else None)
+            meta["customer_name"] = str(sender_name)[:120]
+        sync_whatsapp_order(session_id, chat_id, str(sender_name)[:120] if sender_name else None)
     except Exception as exc:
         print("WHATSAPP ORDER SYNC ERROR:", repr(exc))
-    _completed_message_ids.add(message_id)
+    _completed_message_ids.add(dedupe_key)
     if len(_completed_message_ids) > 5000:
         _completed_message_ids.clear()
-    return {"ok": True, "sent": True}
+    return {"ok": True, "sent": True, "instance": instance}
