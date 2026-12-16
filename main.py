@@ -3,7 +3,7 @@ import os
 import re
 import uuid
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, List
 from urllib.error import HTTPError, URLError
@@ -259,6 +259,26 @@ def extract_application_data(text: str, data: dict) -> dict:
     if bathrooms:
         data["bathrooms"] = int(bathrooms.group(1))
 
+    # Capture explicit location/date details from the customer's messages.
+    address_match = re.search(r"(?:адрес(?:\s+объекта)?|находит(?:ся|ся\s+по\s+адресу)|по\s+адресу)\s*[:—-]?\s*([^\n,.!?]{5,180})", text, re.I)
+    if address_match:
+        data["address"] = address_match.group(1).strip(" .,-")
+    date_match = re.search(r"\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b", value)
+    if date_match:
+        raw_date = date_match.group(1)
+        try:
+            parsed = datetime.strptime(raw_date, "%Y-%m-%d") if "-" in raw_date and len(raw_date) == 10 and raw_date[4] == "-" else datetime.strptime(raw_date.replace("/", ".").replace("-", "."), "%d.%m.%Y" if len(raw_date.split(".")[-1]) == 4 else "%d.%m.%y")
+            data["preferred_date"] = parsed.strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    elif re.search(r"\bсегодня\b", value):
+        data["preferred_date"] = datetime.now().strftime("%Y-%m-%d")
+    elif re.search(r"\bзавтра\b", value):
+        data["preferred_date"] = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    time_match = re.search(r"\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", value)
+    if time_match:
+        data["preferred_time"] = f"{int(time_match.group(1)):02d}:{time_match.group(2)}"
+
     extras = data.setdefault("extras", [])
     for key, pattern in {
         "windows": r"(мойк\w*\s+окон|окн\w*)",
@@ -269,6 +289,61 @@ def extract_application_data(text: str, data: dict) -> dict:
             extras.append(key)
     return data
 
+
+
+
+def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None = None):
+    """Create/update a CRM order after the customer explicitly asks to book."""
+    history = sessions.get(session_id, [])
+    customer_text = " ".join(
+        str(item.get("text", "")) for item in history if item.get("role") == "user"
+    )
+    booking_intent = re.search(
+        r"(оформ\w*\s+(?:заказ|заявк)|заказать|закаж\w*|запиш\w*|"
+        r"заброниров\w*|подтверждаю|давайте\s+(?:оформ|закаж|запиш)|"
+        r"хочу\s+(?:заказ|оформ))",
+        customer_text,
+        re.I,
+    )
+    if not booking_intent:
+        return None
+
+    details = session_data.get(session_id, {})
+    phone = chat_id.removesuffix("@s.whatsapp.net")
+    date_value = details.get("preferred_date", "")
+    time_value = details.get("preferred_time", "")
+    date_time = f"{date_value} {time_value}".strip()
+    estimate = calculate_demo_estimate(details, load_pricing()) or {}
+    order = next(
+        (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
+        None,
+    )
+    if order is None:
+        order = {
+            "id": f"wa-{uuid.uuid4()}",
+            "status": "Новая",
+            "created_at": now_iso(),
+            "source": "WhatsApp",
+            "whatsapp_session_id": session_id,
+        }
+        crm_resources["orders"].insert(0, order)
+
+    order.update({
+        "client": customer_name or session_meta.get(session_id, {}).get("customer_name") or "Клиент WhatsApp",
+        "phone": phone,
+        "address": details.get("address", ""),
+        "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type") or "Не уточнено",
+        "area": details.get("area_sqm", ""),
+        "date": date_time,
+        "price": estimate.get("total", 0),
+        "property_type": details.get("property_type", ""),
+        "rooms": details.get("rooms", ""),
+        "bathrooms": details.get("bathrooms", ""),
+        "extras": details.get("extras", []),
+        "notes": "Заявка автоматически создана из WhatsApp. Неуказанные данные уточнить у клиента.",
+        "updated_at": now_iso(),
+    })
+    return order
 
 def calculate_demo_estimate(data: dict, pricing: dict):
     if not pricing.get("configured") or not pricing.get("demo_mode"):
