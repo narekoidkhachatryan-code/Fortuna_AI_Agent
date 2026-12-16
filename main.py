@@ -311,18 +311,23 @@ def extract_application_data(text: str, data: dict) -> dict:
 def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None = None):
     """Create/update a CRM order only after explicit confirmation of a complete booking."""
     history = sessions.get(session_id, [])
-    customer_text = " ".join(
-        str(item.get("text", "")) for item in history if item.get("role") == "user"
+    customer_messages = [item for item in history if item.get("role") == "user"]
+    last_customer_text = str(customer_messages[-1].get("text", "")).strip() if customer_messages else ""
+    last_agent_text = next(
+        (str(item.get("text", "")) for item in reversed(history)
+         if item.get("role") == "assistant"),
+        "",
     )
-    # A customer's initial wish to order is not a confirmation.
-    confirmed = re.search(
+    # Only the customer's latest reply to the summary can confirm the order.
+    explicit_confirm = re.search(
         r"(подтверждаю(?:\s+заказ)?|да[,! ]+(?:всё\s+верно|все\s+верно|оформляйте|подтверждаю)|"
-        r"всё\s+верно[,! ]*(?:оформляйте|да)?|все\s+верно[,! ]*(?:оформляйте|да)?|"
-        r"оформляйте\s+заказ|заказ\s+подтверждаю)",
-        customer_text,
+        r"всё\s+верно|все\s+верно|оформляйте\s+заказ|заказ\s+подтверждаю)",
+        last_customer_text,
         re.I,
     )
-    if not confirmed:
+    simple_yes = re.fullmatch(r"\s*(да|верно|правильно|всё\s+верно|все\s+верно)\s*[.!]?", last_customer_text, re.I)
+    asked_to_confirm = re.search(r"(подтвердите|всё\s+верно\?|все\s+верно\?)", last_agent_text, re.I)
+    if not explicit_confirm and not (simple_yes and asked_to_confirm):
         return None
 
     details = session_data.get(session_id, {})
