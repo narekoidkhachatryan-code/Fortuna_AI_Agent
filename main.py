@@ -396,6 +396,59 @@ def customer_staff_messages(session_id: str):
     } for x in sessions[session_id] if message_source(x) == "staff"]}
 
 
+@app.get("/api/admin/evolution/status")
+def admin_evolution_status(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
+    api_key = os.getenv("EVOLUTION_API_KEY", "")
+    instance = os.getenv("EVOLUTION_INSTANCE", "")
+    if not base_url or not api_key or not instance:
+        raise HTTPException(status_code=503, detail="Evolution API is not configured")
+
+    request = Request(
+        f"{base_url}/instance/connectionState/{instance}",
+        headers={"apikey": api_key, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=15) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Evolution API returned HTTP {exc.code}") from exc
+    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="Could not check WhatsApp connection status") from exc
+
+    connection = payload.get("instance", {}) if isinstance(payload, dict) else {}
+    connected = isinstance(connection, dict) and connection.get("state") == "open"
+    employee_added = False
+    if connected:
+        employee = next(
+            (item for item in crm_resources["team"]
+             if item.get("whatsapp_instance") == instance
+             or item.get("source") == "evolution_whatsapp_owner"),
+            None,
+        )
+        if employee is None:
+            crm_resources["team"].append({
+                "id": f"whatsapp-owner-{instance}",
+                "name": "Nada Babidze",
+                "role": "Владелец",
+                "phone": "",
+                "group": "Администрация",
+                "status": "Активен",
+                "source": "evolution_whatsapp_owner",
+                "whatsapp_instance": instance,
+            })
+            employee_added = True
+
+    return {
+        "connected": connected,
+        "state": connection.get("state", "unknown") if isinstance(connection, dict) else "unknown",
+        "employee_added": employee_added,
+        "employee_name": "Nada Babidze" if connected else None,
+    }
+
+
 @app.get("/api/admin/evolution/qr")
 def admin_evolution_qr(authorization: str | None = Header(default=None)):
     require_admin(authorization)
