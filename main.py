@@ -63,6 +63,18 @@ SYSTEM_PROMPT = """
 - Контакт компании: FORTUNA PERSONAL, Гульнар, 87759564945. Передавай контакт по запросу клиента или когда нужно согласовать встречу/нестандартную стоимость.
 - Внутренние расчёты, проценты распределения денег между сотрудниками и компанией, а также внутренние заметки не сообщай клиентам.
 - Не говори, что заявка оформлена, менеджер уведомлён или данные переданы, если это фактически не было сделано.
+
+ОБЯЗАТЕЛЬНЫЙ СЦЕНАРИЙ ОФОРМЛЕНИЯ ЗАКАЗА В WHATSAPP:
+- Если клиент хочет заказать уборку, НЕ предлагай связать его с менеджером и НЕ завершай разговор передачей контакта. Сам проведи клиента через оформление.
+- Собери по одному вопросу за сообщение следующие обязательные данные: тип объекта (квартира/дом/офис и т. п.), тип уборки, площадь в м², полный адрес объекта, желаемую дату и удобное время.
+- Имя бери из имени WhatsApp, если оно доступно; если имени нет — спроси, как обращаться. Номер телефона бери из номера текущего WhatsApp и не проси клиента повторять его, если он уже доступен.
+- Не спрашивай повторно сведения, которые клиент уже сообщил. Если ответ неполный или неоднозначный, уточни именно его.
+- Для квартиры/дома можно дополнительно уточнить количество комнат и санузлов, а также дополнительные пожелания. Не задерживай оформление необязательными вопросами.
+- Пока не собраны все обязательные данные, продолжай задавать недостающие вопросы. Не говори, что заказ оформлен.
+- Когда все обязательные данные собраны, отправь клиенту короткую сводку: имя, номер WhatsApp, тип объекта, уборка, площадь, адрес, дата и время. Затем спроси: «Всё верно? Подтвердите, пожалуйста, заказ».
+- Создавай заказ только после явного подтверждения клиентом этой сводки. Если клиент исправляет данные, обнови их и снова покажи сводку для подтверждения.
+- После подтверждения коротко сообщи, что заявка принята и передана в обработку. Не обещай точное время приезда или окончательную цену без подтверждения компании.
+- Передача менеджеру допустима только если клиент сам просит человека, возникла жалоба/конфликт или требуется индивидуальный расчёт/осмотр. Даже тогда сначала уточни, хочет ли клиент именно связаться с менеджером; не используй передачу как стандартный ответ на заказ.
 """
 
 class ChatRequest(BaseModel):
@@ -293,26 +305,41 @@ def extract_application_data(text: str, data: dict) -> dict:
 
 
 def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None = None):
-    """Create/update a CRM order after the customer explicitly asks to book."""
+    """Create/update a CRM order only after explicit confirmation of a complete booking."""
     history = sessions.get(session_id, [])
     customer_text = " ".join(
         str(item.get("text", "")) for item in history if item.get("role") == "user"
     )
-    booking_intent = re.search(
-        r"(оформ\w*\s+(?:заказ|заявк)|заказать|закаж\w*|запиш\w*|"
-        r"заброниров\w*|подтверждаю|давайте\s+(?:оформ|закаж|запиш)|"
-        r"хочу\s+(?:заказ|оформ))",
+    # A customer's initial wish to order is not a confirmation.
+    confirmed = re.search(
+        r"(подтверждаю(?:\s+заказ)?|да[,! ]+(?:всё\s+верно|все\s+верно|оформляйте|подтверждаю)|"
+        r"всё\s+верно[,! ]*(?:оформляйте|да)?|все\s+верно[,! ]*(?:оформляйте|да)?|"
+        r"оформляйте\s+заказ|заказ\s+подтверждаю)",
         customer_text,
         re.I,
     )
-    if not booking_intent:
+    if not confirmed:
         return None
 
     details = session_data.get(session_id, {})
     phone = chat_id.removesuffix("@s.whatsapp.net")
-    date_value = details.get("preferred_date", "")
-    time_value = details.get("preferred_time", "")
-    date_time = f"{date_value} {time_value}".strip()
+    name = customer_name or session_meta.get(session_id, {}).get("customer_name")
+    required = {
+        "тип объекта": details.get("property_type"),
+        "тип уборки": details.get("cleaning_type_label") or details.get("cleaning_type"),
+        "площадь": details.get("area_sqm"),
+        "адрес": details.get("address"),
+        "дата": details.get("preferred_date"),
+        "время": details.get("preferred_time"),
+        "имя клиента": name,
+        "номер телефона": phone,
+    }
+    missing = [label for label, value in required.items() if value in (None, "", [])]
+    if missing:
+        print("WHATSAPP ORDER NOT CREATED; missing:", ", ".join(missing))
+        return None
+
+    date_time = f"{details['preferred_date']} {details['preferred_time']}".strip()
     estimate = calculate_demo_estimate(details, load_pricing()) or {}
     order = next(
         (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
@@ -329,18 +356,18 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         crm_resources["orders"].insert(0, order)
 
     order.update({
-        "client": customer_name or session_meta.get(session_id, {}).get("customer_name") or "Клиент WhatsApp",
+        "client": name,
         "phone": phone,
-        "address": details.get("address", ""),
-        "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type") or "Не уточнено",
-        "area": details.get("area_sqm", ""),
+        "address": details["address"],
+        "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type"),
+        "area": details["area_sqm"],
         "date": date_time,
         "price": estimate.get("total", 0),
         "property_type": details.get("property_type", ""),
         "rooms": details.get("rooms", ""),
         "bathrooms": details.get("bathrooms", ""),
         "extras": details.get("extras", []),
-        "notes": "Заявка автоматически создана из WhatsApp. Неуказанные данные уточнить у клиента.",
+        "notes": "Заказ подтверждён клиентом в WhatsApp.",
         "updated_at": now_iso(),
     })
     return order
