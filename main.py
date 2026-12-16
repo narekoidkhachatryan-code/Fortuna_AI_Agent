@@ -70,7 +70,7 @@ SYSTEM_PROMPT = """
 - Имя бери из имени WhatsApp, если оно доступно; если имени нет — спроси, как обращаться. Номер телефона бери из номера текущего WhatsApp и не проси клиента повторять его, если он уже доступен.
 - Не спрашивай повторно сведения, которые клиент уже сообщил. Если ответ неполный или неоднозначный, уточни именно его.
 - Для квартиры/дома можно дополнительно уточнить количество комнат и санузлов, а также дополнительные пожелания. Не задерживай оформление необязательными вопросами.
-- Пока не собраны все обязательные данные, продолжай задавать недостающие вопросы. Не говори, что заказ оформлен.
+- Пока не собраны все обязательные данные, продолжай задавать недостающие вопросы. Не говори, что заказ принят, оформлен или передан в обработку. Даже если клиент пишет «да», это не подтверждение заказа, пока ты не показал ему полную сводку всех обязательных данных и не попросил подтвердить её.
 - Когда все обязательные данные собраны, отправь клиенту короткую сводку: имя, номер WhatsApp, тип объекта, уборка, площадь, адрес, дата и время. Затем спроси: «Всё верно? Подтвердите, пожалуйста, заказ».
 - Создавай заказ только после явного подтверждения клиентом этой сводки. Если клиент исправляет данные, обнови их и снова покажи сводку для подтверждения.
 - После подтверждения коротко сообщи, что заявка принята и передана в обработку. Не обещай точное время приезда или окончательную цену без подтверждения компании.
@@ -313,9 +313,14 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
     history = sessions.get(session_id, [])
     customer_messages = [item for item in history if item.get("role") == "user"]
     last_customer_text = str(customer_messages[-1].get("text", "")).strip() if customer_messages else ""
-    last_agent_text = next(
-        (str(item.get("text", "")) for item in reversed(history)
-         if item.get("role") == "assistant"),
+    # Find the agent message immediately before the customer's latest reply.
+    last_customer_index = max(
+        (i for i, item in enumerate(history) if item.get("role") == "user"),
+        default=-1,
+    )
+    previous_agent_text = next(
+        (str(history[i].get("text", "")) for i in range(last_customer_index - 1, -1, -1)
+         if history[i].get("role") == "assistant"),
         "",
     )
     # Only the customer's latest reply to the summary can confirm the order.
