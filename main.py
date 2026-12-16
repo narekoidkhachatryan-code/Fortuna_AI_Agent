@@ -324,20 +324,33 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "",
     )
     # Only the customer's latest reply to the summary can confirm the order.
-    explicit_confirm = re.search(
-        r"(подтверждаю(?:\s+заказ)?|да[,! ]+(?:всё\s+верно|все\s+верно|оформляйте|подтверждаю)|"
-        r"всё\s+верно|все\s+верно|оформляйте\s+заказ|заказ\s+подтверждаю)",
+    # A positive reply counts only when the immediately preceding agent message
+    # asked the customer to confirm the completed order summary.
+    asked_to_confirm = re.search(
+        r"(подтвердите.{0,50}(заказ|заявк|данн)|всё\s+верно\?|все\s+верно\?|"
+        r"подтвердите,?\s+пожалуйста|подтверждаете\??)",
+        previous_agent_text,
+        re.I | re.S,
+    )
+    affirmative = re.search(
+        r"^(?:да\b.*|верно\b.*|правильно\b.*|"
+        r"подтверждаю\b.*|подтверждаю\s+заказ.*|"
+        r"оформляйте\b.*|оформляйте\s+заказ.*|"
+        r"я\s+беру\b.*|да[,! ]+я\s+беру\b.*|"
+        r"да[,! ]+(?:всё|все)\s+верно\b.*|"
+        r"(?:всё|все)\s+верно[,! ]*(?:оформляйте)?\b.*|"
+        r"давайте\s+оформ(?:им|ляйте)\b.*)$",
         last_customer_text,
         re.I,
     )
-    simple_yes = re.fullmatch(r"\s*(да|верно|правильно|всё\s+верно|все\s+верно)\s*[.!]?", last_customer_text, re.I)
-    asked_to_confirm = re.search(r"(подтвердите|всё\\s+верно\\?|все\\s+верно\\?)", previous_agent_text, re.I)
-    if not explicit_confirm and not (simple_yes and asked_to_confirm):
+    if not (asked_to_confirm and affirmative):
         return None
 
     details = session_data.get(session_id, {})
     phone = chat_id.removesuffix("@s.whatsapp.net")
     name = customer_name or details.get("customer_name") or session_meta.get(session_id, {}).get("customer_name")
+    if str(name or "").strip().lower() in {"", "клиент", "неизвестно", "unknown"}:
+        name = None
     required = {
         "тип объекта": details.get("property_type"),
         "тип уборки": details.get("cleaning_type_label") or details.get("cleaning_type"),
