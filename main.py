@@ -247,6 +247,8 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["property_type"] = "дом"
     elif re.search(r"\b(офис\w*|коммерческ\w*\s+помещени\w*)\b", value):
         data["property_type"] = "офис"
+    elif re.search(r"\b(жк|жил\w*\s+комплекс|подъезд\w*|паркинг\w*)\b", value):
+        data["property_type"] = "жилой комплекс / общие зоны"
 
     area_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:м2|м²|кв\.?\s*м(?:етр(?:а|ов)?)?|квадратн\w*\s+метр\w*)", value, re.I)
     if area_match:
@@ -263,6 +265,9 @@ def extract_application_data(text: str, data: dict) -> dict:
     elif re.search(r"(после\s+ремонт\w*|послеремонтн\w*|строительн\w*)", value):
         data["cleaning_type"] = "post_renovation"
         data["cleaning_type_label"] = "уборка после ремонта"
+    elif re.search(r"\b(влажн\w*|мойк\w*)\s+уборк\w*", value):
+        data["cleaning_type"] = "maintenance"
+        data["cleaning_type_label"] = "влажная уборка"
 
     rooms = re.search(r"(\d+)\s*[- ]?\s*(?:комнат\w*|комн\.?)", value)
     if rooms:
@@ -276,9 +281,11 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["customer_name"] = name_match.group(1).strip()
 
     # Capture explicit location/date details from the customer's messages.
-    address_match = re.search(r"(?:адрес(?:\s+объекта)?|находит(?:ся|ся\s+по\s+адресу)|по\s+адресу)\s*[:—-]?\s*([^\n,.!?]{5,180})", text, re.I)
+    address_match = re.search(r"(?:адрес(?:\s+объекта)?|находит(?:ся|ся\s+по\s+адресу)|по\s+адресу)\s*[:—-]?\s*([^\n]{5,180})", text, re.I)
     if address_match:
         data["address"] = address_match.group(1).strip(" .,-")
+    elif re.search(r"\b(астан\w*|нур[- ]?султан|жк\b|ул\.?\s|улиц\w*|проспект\w*|пр-т\b|мкр\.?\s|микрорайон\w*|дом\s*\d|д\.\s*\d|корпус\s*\d|подъезд\w*)", text, re.I):
+        data["address"] = text.strip(" .,-")[:180]
     date_match = re.search(r"\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b", value)
     if date_match:
         raw_date = date_match.group(1)
@@ -291,9 +298,18 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["preferred_date"] = datetime.now().strftime("%Y-%m-%d")
     elif re.search(r"\bзавтра\b", value):
         data["preferred_date"] = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-    time_match = re.search(r"\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", value)
+    time_match = re.search(r"\b(?:в|к)\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(утра|дня|вечера)?\b|\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", value)
     if time_match:
-        data["preferred_time"] = f"{int(time_match.group(1)):02d}:{time_match.group(2)}"
+        hour = int(time_match.group(1) or time_match.group(4))
+        minute = time_match.group(2) or time_match.group(5) or "00"
+        period = time_match.group(3)
+        if period == "вечера" and hour < 12:
+            hour += 12
+        elif period == "дня" and hour < 12:
+            hour += 12
+        elif period == "утра" and hour == 12:
+            hour = 0
+        data["preferred_time"] = f"{hour:02d}:{minute}"
 
     extras = data.setdefault("extras", [])
     for key, pattern in {
