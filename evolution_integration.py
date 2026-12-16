@@ -110,6 +110,14 @@ def receive_evolution_event(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     _pending_replies.pop(message_id, None)
+    try:
+        from main import sync_whatsapp_order, session_meta
+        sender_name = data.get("pushName")
+        if sender_name:
+            session_meta.setdefault(f"whatsapp:{chat_id}", {})["customer_name"] = str(sender_name)[:120]
+        sync_whatsapp_order(f"whatsapp:{chat_id}", chat_id, str(sender_name)[:120] if sender_name else None)
+    except Exception as exc:
+        print("WHATSAPP ORDER SYNC ERROR:", repr(exc))
     _completed_message_ids.add(message_id)
     if len(_completed_message_ids) > 5000:
         _completed_message_ids.clear()
