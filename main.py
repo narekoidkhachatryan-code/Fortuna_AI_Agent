@@ -394,6 +394,38 @@ def customer_staff_messages(session_id: str):
     } for x in sessions[session_id] if message_source(x) == "staff"]}
 
 
+@app.get("/api/admin/evolution/qr")
+def admin_evolution_qr(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
+    api_key = os.getenv("EVOLUTION_API_KEY", "")
+    instance = os.getenv("EVOLUTION_INSTANCE", "")
+    if not base_url or not api_key or not instance:
+        raise HTTPException(status_code=503, detail="Evolution API is not configured")
+    request = Request(
+        f"{base_url}/instance/connect/{instance}",
+        headers={"apikey": api_key, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Evolution API returned HTTP {exc.code}") from exc
+    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve QR from Evolution API") from exc
+    qr = payload.get("base64") or payload.get("qr") or payload.get("qrcode")
+    if isinstance(qr, dict):
+        qr = qr.get("base64") or qr.get("code")
+    if isinstance(qr, str) and qr.startswith("data:image/"):
+        image_data = qr
+    elif isinstance(qr, str) and qr:
+        image_data = "data:image/png;base64," + qr
+    else:
+        raise HTTPException(status_code=409, detail="QR is not available. Check the Evolution instance connection status.")
+    return {"image": image_data, "pairing_code": payload.get("pairingCode")}
+
+
 @app.get("/api/admin/resources/{resource}")
 def admin_get_resource(resource: str, authorization: str | None = Header(default=None)):
     require_admin(authorization)
