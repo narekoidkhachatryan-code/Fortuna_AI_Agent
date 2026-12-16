@@ -624,25 +624,74 @@ def _evolution_slot(slot: str):
     return item, instance
 
 def _evolution_request(method: str, path: str, payload: dict | None = None, global_auth: bool = False):
-    base, key = _evolution_config()
-    # Evolution requires the GLOBAL AUTHENTICATION_API_KEY for administrative
-    # operations such as POST /instance/create. Instance-scoped requests keep
-    # using EVOLUTION_API_KEY, preserving the existing owner connection.
+    base, instance_key = _evolution_config()
+    global_key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip()
     if global_auth:
-        key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip() or key
+        key = global_key or instance_key
+        auth_variable = "EVOLUTION_GLOBAL_API_KEY" if global_key else "EVOLUTION_API_KEY (резервный ключ; глобальный ключ не задан)"
+        auth_kind = "global"
+    else:
+        key = instance_key
+        auth_variable = "EVOLUTION_API_KEY"
+        auth_kind = "instance"
+
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-    request = Request(f"{base}{path}", data=data, headers={"apikey": key, "Accept": "application/json", "Content-Type": "application/json"}, method=method)
+    request = Request(
+        f"{base}{path}", data=data,
+        headers={"apikey": key, "Accept": "application/json", "Content-Type": "application/json"},
+        method=method,
+    )
     try:
         with urlopen(request, timeout=25) as response:
             raw = response.read().decode("utf-8")
             return json.loads(raw) if raw else {}
     except HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:500]
+        raw_detail = exc.read().decode("utf-8", "replace")[:700]
         if exc.code == 404:
             return {"_not_found": True}
-        raise HTTPException(status_code=502, detail=f"Evolution API HTTP {exc.code}: {detail}") from exc
-    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=502, detail="Evolution API connection failed") from exc
+
+        # Never include API keys or webhook secrets in diagnostics.
+        safe_detail = raw_detail.replace(key, "[СКРЫТО]") if key else raw_detail
+        if exc.code in (401, 403):
+            if global_auth and not global_key:
+                cause = (
+                    "Отклонён ключ авторизации: для создания подключения сейчас используется "
+                    "EVOLUTION_API_KEY, потому что EVOLUTION_GLOBAL_API_KEY не задан. "
+                    "Нужно добавить в Render EVOLUTION_GLOBAL_API_KEY со значением "
+                    "AUTHENTICATION_API_KEY из Railway Evolution API."
+                )
+            elif global_auth:
+                cause = (
+                    "Evolution API отклонил EVOLUTION_GLOBAL_API_KEY. Проверьте, что в Render "
+                    "скопирован актуальный AUTHENTICATION_API_KEY именно из того Railway-сервиса, "
+                    "на который указывает EVOLUTION_BASE_URL."
+                )
+            else:
+                cause = (
+                    "Evolution API отклонил EVOLUTION_API_KEY при запросе состояния/QR. "
+                    "Проверьте, что ключ в Render соответствует ключу доступа этого Evolution API."
+                )
+            detail = (
+                f"Причина: {cause} Этап: {method} {path}. "
+                f"Тип авторизации: {auth_kind}. Переменная: {auth_variable}. "
+                f"HTTP {exc.code}; ответ Evolution: {safe_detail}"
+            )
+        else:
+            detail = f"Этап: {method} {path}. HTTP {exc.code}; ответ Evolution: {safe_detail}"
+        raise HTTPException(status_code=502, detail=detail) from exc
+    except (URLError, TimeoutError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Не удалось соединиться с Evolution API. Этап: {method} {path}. "
+                   f"Проверьте EVOLUTION_BASE_URL и доступность Railway-сервиса. "
+                   f"Техническая причина: {type(exc).__name__}: {exc}",
+        ) from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Evolution API вернул некорректный ответ. Этап: {method} {path}. "
+                   f"Техническая причина: {type(exc).__name__}",
+        ) from exc
 
 def _evolution_connection(slot: str, create: bool = False):
     item, instance = _evolution_slot(slot)
