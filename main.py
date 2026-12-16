@@ -405,7 +405,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type"),
         "area": details["area_sqm"],
         "date": date_time,
-        "price": estimate.get("total", 0),
+        "price": estimate.get("total") if estimate else None,
         "property_type": details.get("property_type", ""),
         "rooms": details.get("rooms", ""),
         "bathrooms": details.get("bathrooms", ""),
