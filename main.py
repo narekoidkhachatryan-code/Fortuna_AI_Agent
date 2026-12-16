@@ -237,6 +237,8 @@ def admin_conversation(session_id: str):
         "updated_at": meta.get("updated_at"),
         "last_message": last.get("text", ""),
         "details": session_data.get(session_id, {}),
+        "phone": str(meta.get("whatsapp_chat_id", "")).removesuffix("@s.whatsapp.net"),
+        "whatsapp_instance": meta.get("whatsapp_instance"),
         "messages": messages,
     }
 
@@ -640,7 +642,9 @@ def _evolution_request(method: str, path: str, payload: dict | None = None):
 def _evolution_connection(slot: str, create: bool = False):
     item, instance = _evolution_slot(slot)
     state_payload = _evolution_request("GET", f"/instance/connectionState/{instance}")
-    if state_payload.get("_not_found") and create and slot != "owner":
+    connection = state_payload.get("instance", {}) if isinstance(state_payload, dict) else {}
+    state = connection.get("state") if isinstance(connection, dict) else None
+    if state in (None, "", "unknown") and create and slot != "owner":
         webhook_url = os.getenv("PUBLIC_APP_URL", "https://fortuna-ai-agent.onrender.com").rstrip("/") + "/api/webhooks/evolution"
         secret = os.getenv("EVOLUTION_WEBHOOK_SECRET", "")
         if secret:
@@ -652,14 +656,13 @@ def _evolution_connection(slot: str, create: bool = False):
             "groupsIgnore": True,
             "webhook": {"url": webhook_url, "byEvents": False, "base64": False, "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"]}
         }
-        created = _evolution_request("POST", "/instance/create", create_payload)
-        if created.get("_not_found"):
-            raise HTTPException(status_code=502, detail="Evolution API не поддерживает создание подключения")
+        _evolution_request("POST", "/instance/create", create_payload)
         state_payload = _evolution_request("GET", f"/instance/connectionState/{instance}")
-    connection = state_payload.get("instance", {}) if isinstance(state_payload, dict) else {}
-    state = connection.get("state", "unknown") if isinstance(connection, dict) else "unknown"
-    if state == "unknown" and slot == "owner":
+        connection = state_payload.get("instance", {}) if isinstance(state_payload, dict) else {}
+        state = connection.get("state", "unknown") if isinstance(connection, dict) else "unknown"
+    if state in (None, "", "unknown") and slot == "owner":
         raise HTTPException(status_code=404, detail="Не найдена существующая сессия владельца")
+    state = state or "unknown"
     return item, instance, state
 
 @app.get("/api/admin/evolution/connections")
