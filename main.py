@@ -538,15 +538,20 @@ def admin_reply(session_id: str, body: StaffReply, authorization: str | None = H
     if not session_meta.get(session_id, {}).get("ai_paused"):
         raise HTTPException(status_code=409, detail="Перехватите диалог, чтобы отвечать вручную")
     if session_id.startswith("whatsapp:"):
-        whatsapp_chat_id = session_id[len("whatsapp:"):]
-        provider = os.getenv("WHATSAPP_PROVIDER", "waha").strip().lower()
+        parts = session_id.split(":", 2)
         try:
-            if provider == "evolution":
+            if len(parts) == 3:
                 from evolution_integration import _send_evolution_text
-                _send_evolution_text(whatsapp_chat_id, body.message)
+                _send_evolution_text(parts[2], body.message, instance=parts[1])
             else:
-                from waha_integration import _send_waha_text
-                _send_waha_text(whatsapp_chat_id, body.message)
+                whatsapp_chat_id = parts[1]
+                provider = os.getenv("WHATSAPP_PROVIDER", "waha").strip().lower()
+                if provider == "evolution":
+                    from evolution_integration import _send_evolution_text
+                    _send_evolution_text(whatsapp_chat_id, body.message)
+                else:
+                    from waha_integration import _send_waha_text
+                    _send_waha_text(whatsapp_chat_id, body.message)
         except RuntimeError as exc:
             raise HTTPException(status_code=502, detail="Не удалось отправить сообщение в WhatsApp") from exc
     entry = {"role": "assistant", "source": "staff", "text": body.message, "created_at": now_iso()}
@@ -591,79 +596,99 @@ def customer_staff_messages(session_id: str):
     } for x in sessions[session_id] if message_source(x) == "staff"]}
 
 
-@app.get("/api/admin/evolution/status")
-def admin_evolution_status(authorization: str | None = Header(default=None)):
-    require_admin(authorization)
-    base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
-    api_key = os.getenv("EVOLUTION_API_KEY", "")
-    instance = os.getenv("EVOLUTION_INSTANCE", "")
-    if not base_url or not api_key or not instance:
+
+EVOLUTION_SLOTS = [
+    {"slot": "owner", "name": "Владелец", "role": "Владелец", "env": "EVOLUTION_INSTANCE"},
+    {"slot": "manager1", "name": "Менеджер 1", "role": "Менеджер", "env": "EVOLUTION_MANAGER_1_INSTANCE"},
+    {"slot": "manager2", "name": "Менеджер 2", "role": "Менеджер", "env": "EVOLUTION_MANAGER_2_INSTANCE"},
+    {"slot": "manager3", "name": "Менеджер 3", "role": "Менеджер", "env": "EVOLUTION_MANAGER_3_INSTANCE"},
+    {"slot": "manager4", "name": "Менеджер 4", "role": "Менеджер", "env": "EVOLUTION_MANAGER_4_INSTANCE"},
+]
+
+def _evolution_config():
+    base = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
+    key = os.getenv("EVOLUTION_API_KEY", "")
+    if not base or not key:
         raise HTTPException(status_code=503, detail="Evolution API is not configured")
+    return base, key
 
-    request = Request(
-        f"{base_url}/instance/connectionState/{instance}",
-        headers={"apikey": api_key, "Accept": "application/json"},
-        method="GET",
-    )
+def _evolution_slot(slot: str):
+    item = next((x for x in EVOLUTION_SLOTS if x["slot"] == slot), None)
+    if not item:
+        raise HTTPException(status_code=404, detail="Unknown WhatsApp connection")
+    instance = os.getenv(item["env"], "") or (os.getenv("EVOLUTION_INSTANCE", "") if slot == "owner" else f"fortuna_{slot}")
+    if not instance:
+        raise HTTPException(status_code=503, detail="Owner Evolution instance is not configured")
+    return item, instance
+
+def _evolution_request(method: str, path: str, payload: dict | None = None):
+    base, key = _evolution_config()
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    request = Request(f"{base}{path}", data=data, headers={"apikey": key, "Accept": "application/json", "Content-Type": "application/json"}, method=method)
     try:
-        with urlopen(request, timeout=15) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        with urlopen(request, timeout=25) as response:
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw else {}
     except HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Evolution API returned HTTP {exc.code}") from exc
+        detail = exc.read().decode("utf-8", "replace")[:500]
+        if exc.code == 404:
+            return {"_not_found": True}
+        raise HTTPException(status_code=502, detail=f"Evolution API HTTP {exc.code}: {detail}") from exc
     except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=502, detail="Could not check WhatsApp connection status") from exc
+        raise HTTPException(status_code=502, detail="Evolution API connection failed") from exc
 
-    connection = payload.get("instance", {}) if isinstance(payload, dict) else {}
-    connected = isinstance(connection, dict) and connection.get("state") == "open"
-    employee_added = False
-    if connected:
-        employee = next(
-            (item for item in crm_resources["team"]
-             if item.get("whatsapp_instance") == instance
-             or item.get("source") == "evolution_whatsapp_owner"),
-            None,
-        )
-        if employee is None:
-            crm_resources["team"].append({
-                "id": f"whatsapp-owner-{instance}",
-                "name": "Nada Babidze",
-                "role": "Владелец",
-                "phone": "",
-                "group": "Администрация",
-                "status": "Активен",
-                "source": "evolution_whatsapp_owner",
-                "whatsapp_instance": instance,
-            })
-            employee_added = True
+def _evolution_connection(slot: str, create: bool = False):
+    item, instance = _evolution_slot(slot)
+    state_payload = _evolution_request("GET", f"/instance/connectionState/{instance}")
+    if state_payload.get("_not_found") and create and slot != "owner":
+        webhook_url = os.getenv("PUBLIC_APP_URL", "https://fortuna-ai-agent.onrender.com").rstrip("/") + "/api/webhooks/evolution"
+        secret = os.getenv("EVOLUTION_WEBHOOK_SECRET", "")
+        if secret:
+            webhook_url += "?secret=" + secret
+        create_payload = {
+            "instanceName": instance,
+            "integration": "WHATSAPP-BAILEYS",
+            "qrcode": True,
+            "groupsIgnore": True,
+            "webhook": {"url": webhook_url, "byEvents": False, "base64": False, "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"]}
+        }
+        created = _evolution_request("POST", "/instance/create", create_payload)
+        if created.get("_not_found"):
+            raise HTTPException(status_code=502, detail="Evolution API не поддерживает создание подключения")
+        state_payload = _evolution_request("GET", f"/instance/connectionState/{instance}")
+    connection = state_payload.get("instance", {}) if isinstance(state_payload, dict) else {}
+    state = connection.get("state", "unknown") if isinstance(connection, dict) else "unknown"
+    if state == "unknown" and slot == "owner":
+        raise HTTPException(status_code=404, detail="Не найдена существующая сессия владельца")
+    return item, instance, state
 
-    return {
-        "connected": connected,
-        "state": connection.get("state", "unknown") if isinstance(connection, dict) else "unknown",
-        "employee_added": employee_added,
-        "employee_name": "Nada Babidze" if connected else None,
-    }
-
-
-@app.get("/api/admin/evolution/qr")
-def admin_evolution_qr(authorization: str | None = Header(default=None)):
+@app.get("/api/admin/evolution/connections")
+def admin_evolution_connections(authorization: str | None = Header(default=None)):
     require_admin(authorization)
-    base_url = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
-    api_key = os.getenv("EVOLUTION_API_KEY", "")
-    instance = os.getenv("EVOLUTION_INSTANCE", "")
-    if not base_url or not api_key or not instance:
-        raise HTTPException(status_code=503, detail="Evolution API is not configured")
-    request = Request(
-        f"{base_url}/instance/connect/{instance}",
-        headers={"apikey": api_key, "Accept": "application/json"},
-        method="GET",
-    )
-    try:
-        with urlopen(request, timeout=20) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Evolution API returned HTTP {exc.code}") from exc
-    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=502, detail="Could not retrieve QR from Evolution API") from exc
+    result = []
+    for definition in EVOLUTION_SLOTS:
+        slot = definition["slot"]
+        try:
+            item, instance, state = _evolution_connection(slot, create=False)
+            connected = state == "open"
+            if connected and not any(x.get("whatsapp_instance") == instance for x in crm_resources["team"]):
+                crm_resources["team"].append({
+                    "id": f"whatsapp-{slot}", "name": item["name"], "role": item["role"],
+                    "phone": "", "group": "Администрация" if slot == "owner" else "Менеджеры",
+                    "status": "Активен", "source": "evolution_whatsapp", "whatsapp_instance": instance,
+                })
+            result.append({"slot": slot, "name": item["name"], "instance": instance, "state": state, "connected": connected})
+        except HTTPException as exc:
+            result.append({"slot": slot, "name": definition["name"], "instance": None, "state": "not_created" if slot != "owner" else "not_configured", "connected": False, "error": exc.detail})
+    return {"connections": result}
+
+@app.post("/api/admin/evolution/{slot}/qr")
+def admin_evolution_slot_qr(slot: str, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    item, instance, state = _evolution_connection(slot, create=True)
+    if state == "open":
+        return {"connected": True, "name": item["name"]}
+    payload = _evolution_request("GET", f"/instance/connect/{instance}")
     qr = payload.get("base64") or payload.get("qr") or payload.get("qrcode")
     if isinstance(qr, dict):
         qr = qr.get("base64") or qr.get("code")
@@ -672,9 +697,18 @@ def admin_evolution_qr(authorization: str | None = Header(default=None)):
     elif isinstance(qr, str) and qr:
         image_data = "data:image/png;base64," + qr
     else:
-        raise HTTPException(status_code=409, detail="QR is not available. Check the Evolution instance connection status.")
-    return {"image": image_data, "pairing_code": payload.get("pairingCode")}
+        raise HTTPException(status_code=409, detail="QR пока недоступен. Обновите через несколько секунд.")
+    return {"image": image_data, "connected": False, "name": item["name"]}
 
+@app.get("/api/admin/evolution/status")
+def admin_evolution_status(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    item, instance, state = _evolution_connection("owner", create=False)
+    return {"connected": state == "open", "state": state, "employee_name": item["name"]}
+
+@app.get("/api/admin/evolution/qr")
+def admin_evolution_qr(authorization: str | None = Header(default=None)):
+    return admin_evolution_slot_qr("owner", authorization)
 
 @app.get("/api/admin/resources/{resource}")
 def admin_get_resource(resource: str, authorization: str | None = Header(default=None)):
