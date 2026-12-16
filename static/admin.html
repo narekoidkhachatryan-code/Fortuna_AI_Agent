@@ -408,7 +408,7 @@ let whatsappConnections=[],whatsappConnectionsPoller=null,whatsappQrPollers={},w
    if(item){item.qr_image=data.image;item.status_text='Откройте WhatsApp → Связанные устройства → Привязать устройство и отсканируйте QR.';whatsappQrImages[slot]=data.image;whatsappQrTexts[slot]=item.status_text}
    renderWhatsappConnections();
    if(whatsappQrPollers[slot])clearInterval(whatsappQrPollers[slot]);
-   whatsappQrPollers[slot]=setInterval(async()=>{await loadWhatsappConnections();const current=whatsappConnections.find(x=>x.slot===slot);if(current?.connected){clearInterval(whatsappQrPollers[slot]);delete whatsappQrPollers[slot];delete whatsappQrImages[slot];delete whatsappQrTexts[slot]}}},3000);
+   whatsappQrPollers[slot]=setInterval(async()=>{await loadWhatsappConnections();const current=whatsappConnections.find(x=>x.slot===slot);if(current?.connected){clearInterval(whatsappQrPollers[slot]);delete whatsappQrPollers[slot];delete whatsappQrImages[slot];delete whatsappQrTexts[slot]}},3000);
   }catch(err){alert('Не удалось получить QR: '+err.message);button.disabled=false;button.textContent='Повторить'}
  }
  async function checkOwnerWhatsappStatus(){await loadWhatsappConnections();return !!whatsappConnections.find(x=>x.slot==='owner'&&x.connected)}
