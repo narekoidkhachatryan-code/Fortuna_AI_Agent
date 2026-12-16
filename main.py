@@ -3,6 +3,8 @@ import os
 import re
 import uuid
 import secrets
+import hmac
+import hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, List
@@ -34,7 +36,6 @@ client = genai.Client(api_key=api_key) if api_key else None
 sessions: Dict[str, List[dict]] = {}
 session_data: Dict[str, dict] = {}
 session_meta: Dict[str, dict] = {}
-admin_tokens = set()
 
 # Demo CRM resources. Replace in-memory stores with PostgreSQL before production.
 crm_resources = {"clients": [], "orders": [], "team": [], "whatsapp_numbers": []}
@@ -100,11 +101,25 @@ class PricingUpdate(BaseModel):
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
+def _admin_token_signature(timestamp: str) -> str:
+    signing_secret = os.getenv("ADMIN_SESSION_SECRET") or os.getenv("ADMIN_PASSWORD") or ""
+    return hmac.new(signing_secret.encode("utf-8"), timestamp.encode("ascii"), hashlib.sha256).hexdigest()
+
+
 def require_admin(authorization: str | None):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Unauthorized")
     token = authorization[7:]
-    if token not in admin_tokens:
+    try:
+        timestamp, signature = token.split(".", 1)
+        issued_at = int(timestamp)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    age = int(datetime.now(timezone.utc).timestamp()) - issued_at
+    if age < 0 or age > 30 * 24 * 60 * 60:
+        raise HTTPException(status_code=401, detail="Session expired")
+    expected = _admin_token_signature(timestamp)
+    if not secrets.compare_digest(signature, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 def message_source(item):
@@ -355,7 +370,10 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         r"я\s+беру\b.*|да[,! ]+я\s+беру\b.*|"
         r"да[,! ]+(?:всё|все)\s+верно\b.*|"
         r"(?:всё|все)\s+верно[,! ]*(?:оформляйте)?\b.*|"
-        r"давайте\s+оформ(?:им|ляйте)\b.*)$",
+        r"(?:всё|все)[,! ]+оформляемся\b.*|"
+        r"давайте\s+оформ(?:им|ляйте|ляться)\b.*|"
+        r"я\s+согласен\b.*|"
+        r"согласен[,! ]+оформляйте\b.*)$",
         last_customer_text,
         re.I,
     )
@@ -383,7 +401,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         return None
 
     date_time = f"{details['preferred_date']} {details['preferred_time']}".strip()
-    estimate = calculate_demo_estimate(details, load_pricing()) or {}
+    estimate = None
     order = next(
         (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
         None,
@@ -447,6 +465,38 @@ def load_pricing():
     except (OSError, json.JSONDecodeError):
         return {"configured": False}
 
+
+def public_pricing_for_ai(pricing: dict) -> dict:
+    """Remove internal calculations and ambiguous tariff details from customer-facing AI context."""
+    public = json.loads(json.dumps(pricing, ensure_ascii=False))
+    public.pop("internal_notes", None)
+    knowledge = public.get("business_knowledge")
+    if isinstance(knowledge, dict):
+        knowledge.pop("apartment_calculation_example", None)
+        rules = knowledge.get("pricing_rules", [])
+        knowledge["pricing_rules"] = [
+            rule for rule in rules
+            if "приблизительный расчёт" not in str(rule).lower()
+            and "умнож" not in str(rule).lower()
+        ]
+        knowledge["pricing_rules"].append(
+            "Не рассчитывай итоговую стоимость умножением площади на ставку и не складывай доплаты автоматически. "
+            "Сообщай только опубликованные тарифы из поля price каталога. Итоговую стоимость подтверждает руководитель."
+        )
+    for service in public.get("services_catalog", []):
+        name = str(service.get("name", "")).lower()
+        if "офисы, коммерческие и производственные" in name:
+            service["description"] = (
+                "Тариф зависит от назначения помещения и состава работ. "
+                "Точную ставку по коммерческим объектам подтверждает руководитель."
+            )
+        elif "уборка квартир от 70 м²" in name:
+            service["description"] = (
+                "Послестроительная уборка квартир от 70 м². "
+                "Ставка зависит от состояния объекта; итоговую стоимость подтверждает руководитель."
+            )
+    return public
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return (STATIC_DIR / "index.html").read_text(encoding="utf-8")
@@ -462,8 +512,8 @@ def admin_login(body: LoginRequest):
         raise HTTPException(status_code=503, detail="ADMIN_PASSWORD is not configured")
     if not secrets.compare_digest(body.password, configured_password):
         raise HTTPException(status_code=401, detail="Invalid password")
-    token = secrets.token_urlsafe(32)
-    admin_tokens.add(token)
+    timestamp = str(int(datetime.now(timezone.utc).timestamp()))
+    token = f"{timestamp}.{_admin_token_signature(timestamp)}"
     return {"token": token}
 
 @app.get("/api/admin/conversations")
@@ -755,21 +805,18 @@ def admin_simulate_customer(session_id: str, body: StaffReply, authorization: st
                 if previous.get("role") == "user":
                     extract_application_data(previous.get("text", ""), details)
             extract_application_data(body.message, details)
-            pricing = load_pricing()
-            estimate = calculate_demo_estimate(details, pricing)
+            pricing = public_pricing_for_ai(load_pricing())
             catalog_context = (
                 "\nКАТАЛОГ УСЛУГ И СОСТАВ РАБОТ (используй как источник информации):\n"
                 + json.dumps(pricing.get("services_catalog", []), ensure_ascii=False)
             )
             pricing_context = (
-                "\nБАЗА ЗНАНИЙ FORTUNA PERSONAL (официальные направления, ориентировочные тарифы, условия и чек-листы; используй как единственный источник сведений о компании):\n"
+                "\nБАЗА ЗНАНИЙ FORTUNA PERSONAL (только публичные сведения и опубликованные тарифы):\n"
                 + json.dumps(pricing, ensure_ascii=False)
             )
             estimate_context = (
-                "\nПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ ПО ДАННЫМ БАЗЫ (если сформирован, обязательно назови его ориентировочным):\n"
-                + json.dumps(estimate, ensure_ascii=False)
-                if estimate else
-                "\nТОЧНЫЙ РАСЧЁТ ПОКА НЕВОЗМОЖЕН: уточни только необходимые данные и не придумывай сумму.\n"
+                "\nВАЖНО: не рассчитывай итоговую стоимость по площади, не умножай ставку на м² и не добавляй доплаты. "
+                "Просто сообщай опубликованный тариф из прайса. Окончательную стоимость подтверждает руководитель.\n"
             )
             transcript = []
             for item in sessions[session_id][:-1][-16:]:
@@ -839,20 +886,17 @@ def chat(body: ChatRequest):
             session_id=session_id,
         )
 
-    pricing = load_pricing()
+    pricing = public_pricing_for_ai(load_pricing())
     pricing_context = (
-        "\nБАЗА ЗНАНИЙ FORTUNA PERSONAL (официальные направления, ориентировочные тарифы, условия и чек-листы; используй как единственный источник сведений о компании):\n"
+        "\nБАЗА ЗНАНИЙ FORTUNA PERSONAL (только публичные сведения и опубликованные тарифы):\n"
         + json.dumps(pricing, ensure_ascii=False)
         + "\nКАТАЛОГ УСЛУГ И СОСТАВ РАБОТ (источник описания услуг):\n"
         + json.dumps(pricing.get("services_catalog", []), ensure_ascii=False)
     )
     saved_details = json.dumps(details, ensure_ascii=False)
-    estimate = calculate_demo_estimate(details, pricing)
     estimate_context = (
-        "\nПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ ПО ДАННЫМ БАЗЫ (если сформирован, назови его ориентировочным):\n"
-        + json.dumps(estimate, ensure_ascii=False)
-        if estimate else
-        "\nТОЧНЫЙ РАСЧЁТ ПОКА НЕВОЗМОЖЕН: собери недостающие основные данные.\n"
+        "\nВАЖНО: не рассчитывай итоговую стоимость по площади, не умножай ставку на м² и не добавляй доплаты. "
+        "Просто сообщай опубликованный тариф из прайса. Окончательную стоимость подтверждает руководитель.\n"
     )
 
     transcript = []
@@ -869,7 +913,7 @@ def chat(body: ChatRequest):
         + estimate_context
         + "\n\nИстория диалога:\n"
         + "\n".join(transcript)
-        + "\n\nОтветь на последнее сообщение клиента, учитывая контекст. Если предварительный расчёт возможен по подтверждённой ставке, назови его ориентировочным; не называй его окончательной стоимостью. Не задавай вопросы о данных, которые уже есть в сохранённом блоке."
+        + "\n\nОтветь на последнее сообщение клиента по существу. Не рассчитывай общую стоимость и не называй итоговую сумму. Не задавай вопросы о данных, которые уже есть в сохранённом блоке."
     )
 
     try:
