@@ -609,10 +609,18 @@ EVOLUTION_SLOTS = [
 
 def _evolution_config():
     base = os.getenv("EVOLUTION_BASE_URL", "").rstrip("/")
-    key = os.getenv("EVOLUTION_API_KEY", "")
-    if not base or not key:
-        raise HTTPException(status_code=503, detail="Evolution API is not configured")
-    return base, key
+    instance_key = os.getenv("EVOLUTION_API_KEY", "").strip()
+    global_key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip()
+    if not base:
+        raise HTTPException(status_code=503, detail="Не задан EVOLUTION_BASE_URL в Render.")
+    if not global_key and not instance_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Не задан ни EVOLUTION_GLOBAL_API_KEY, ни EVOLUTION_API_KEY в Render."
+        )
+    # The global key from Evolution's AUTHENTICATION_API_KEY can access all
+    # instances. Prefer it consistently for state, QR and instance creation.
+    return base, global_key or instance_key
 
 def _evolution_slot(slot: str):
     item = next((x for x in EVOLUTION_SLOTS if x["slot"] == slot), None)
@@ -624,14 +632,12 @@ def _evolution_slot(slot: str):
     return item, instance
 
 def _evolution_request(method: str, path: str, payload: dict | None = None, global_auth: bool = False):
-    base, instance_key = _evolution_config()
+    base, key = _evolution_config()
     global_key = os.getenv("EVOLUTION_GLOBAL_API_KEY", "").strip()
-    if global_auth:
-        key = global_key or instance_key
-        auth_variable = "EVOLUTION_GLOBAL_API_KEY" if global_key else "EVOLUTION_API_KEY (резервный ключ; глобальный ключ не задан)"
+    if global_key and key == global_key:
+        auth_variable = "EVOLUTION_GLOBAL_API_KEY"
         auth_kind = "global"
     else:
-        key = instance_key
         auth_variable = "EVOLUTION_API_KEY"
         auth_kind = "instance"
 
