@@ -301,7 +301,7 @@ def extract_application_data(text: str, data: dict) -> dict:
 
     # Save only a phone number explicitly supplied or confirmed by the customer.
     phone_match = re.search(
-        r"(?:тел(?:ефон)?|номер(?:\s+для\s+связи)?|контактн\w*\s+номер|связаться\s+по)\s*[:：—-]?\s*(\+?\d[\d\s()\-]{6,18}\d)",
+        r"(?:тел(?:ефон)?а?|номер(?:\s+телефона?)?(?:\s+для\s+связи)?|контактн\w*\s+номер|связаться\s+по)\s*[:：—-]?\s*(\+?\d[\d\s()\-]{6,18}\d)",
         text,
         re.I,
     )
