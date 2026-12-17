@@ -989,7 +989,7 @@ def chat(body: ChatRequest):
     # If the customer answers yes to the explicit question about using their WhatsApp number,
     # treat that as consent to use the current chat number as the order contact.
     previous_agent_text = next((str(item.get("text", "")) for item in reversed(history) if item.get("role") == "assistant"), "")
-    affirmative_phone_consent = bool(re.fullmatch(r"\\s*(?:да|да,? можно|подходит|подойдёт|подойдет|этот номер|можно этот)\\s*[.!]*\\s*", body.message, re.I))
+    affirmative_phone_consent = bool(re.fullmatch(r"\s*(?:да|да,? можно|подходит|подойдёт|подойдет|этот номер|можно этот)\s*[.!]*\s*", body.message, re.I))
     if affirmative_phone_consent and re.search(r"(?:номер WhatsApp|этот номер).{0,100}(?:связ|подход|удоб)", previous_agent_text, re.I | re.S):
         details["use_whatsapp_phone"] = True
     for previous in history:
