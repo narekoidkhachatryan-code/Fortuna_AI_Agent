@@ -67,12 +67,14 @@ SYSTEM_PROMPT = """
 
 ОБЯЗАТЕЛЬНЫЙ СЦЕНАРИЙ ОФОРМЛЕНИЯ ЗАКАЗА В WHATSAPP:
 - Если клиент хочет заказать уборку, НЕ предлагай связать его с менеджером и НЕ завершай разговор передачей контакта. Сам проведи клиента через оформление.
-- Собери по одному вопросу за сообщение следующие обязательные данные: тип объекта (квартира/дом/офис и т. п.), тип уборки, площадь в м², полный адрес объекта, желаемую дату и удобное время.
-- Имя бери из имени WhatsApp, если оно доступно; если имени нет — спроси, как обращаться. Номер телефона бери из номера текущего WhatsApp и не проси клиента повторять его, если он уже доступен.
+- Собери по одному вопросу за сообщение следующие обязательные данные: тип объекта (квартира/дом/офис и т. п.), тип уборки, площадь в м², полный адрес объекта, желаемую дату, удобное время И ОБЯЗАТЕЛЬНО контактный номер телефона клиента.
+- Номер WhatsApp, с которого пишет клиент, технически известен, но НЕ считай его автоматически подтверждённым контактным номером для заказа и НЕ пропускай вопрос о телефоне. Если клиент ещё не указал номер для связи в тексте переписки, обязательно спроси: «Подскажите, пожалуйста, контактный номер телефона для оформления заказа. Можно указать этот номер WhatsApp, если по нему удобно связаться».
+- Если клиент указал номер телефона в сообщении, сохрани его как customer_phone. Если он подтвердил, что для связи подходит текущий номер WhatsApp, сохрани номер из WhatsApp как customer_phone. Не проси повторять номер, который клиент уже явно указал или подтвердил.
+- Имя бери из имени WhatsApp, если оно доступно; если имени нет — спроси, как обращаться.
 - Не спрашивай повторно сведения, которые клиент уже сообщил. Если ответ неполный или неоднозначный, уточни именно его.
 - Для квартиры/дома можно дополнительно уточнить количество комнат и санузлов, а также дополнительные пожелания. Не задерживай оформление необязательными вопросами.
 - Пока не собраны все обязательные данные, продолжай задавать недостающие вопросы. Не говори, что заказ принят, оформлен или передан в обработку. Даже если клиент пишет «да», это не подтверждение заказа, пока ты не показал ему полную сводку всех обязательных данных и не попросил подтвердить её.
-- Когда все обязательные данные собраны, отправь клиенту короткую сводку: имя, номер WhatsApp, тип объекта, уборка, площадь, адрес, дата и время. Затем спроси: «Всё верно? Подтвердите, пожалуйста, заказ».
+- Когда все обязательные данные собраны, отправь клиенту короткую сводку: имя, контактный номер телефона, тип объекта, уборка, площадь, адрес, дата и время. Покажи именно customer_phone, который клиент указал или подтвердил. Затем спроси: «Всё верно? Подтвердите, пожалуйста, заказ».
 - Создавай заказ только после явного подтверждения клиентом этой сводки. Если клиент исправляет данные, обнови их и снова покажи сводку для подтверждения.
 - После подтверждения коротко сообщи, что заявка принята и передана в обработку. Не обещай точное время приезда или окончательную цену без подтверждения компании.
 - Передача менеджеру допустима только если клиент сам просит человека, возникла жалоба/конфликт или требуется индивидуальный расчёт/осмотр. Даже тогда сначала уточни, хочет ли клиент именно связаться с менеджером; не используй передачу как стандартный ответ на заказ.
@@ -297,6 +299,24 @@ def extract_application_data(text: str, data: dict) -> dict:
     if name_match:
         data["customer_name"] = name_match.group(1).strip()
 
+    # Save only a phone number explicitly supplied or confirmed by the customer.
+    phone_match = re.search(
+        r"(?:тел(?:ефон)?|номер(?:\s+для\s+связи)?|контактн\w*\s+номер|связаться\s+по)\s*[:：—-]?\s*(\+?\d[\d\s()\-]{6,18}\d)",
+        text,
+        re.I,
+    )
+    if not phone_match:
+        # Also accept a standalone phone number, but avoid capturing dates/areas in prose.
+        phone_match = re.fullmatch(r"\s*(\+?\d[\d()\s-]{7,18}\d)\s*", text)
+    if phone_match:
+        phone_digits = re.sub(r"\D", "", phone_match.group(1))
+        if 7 <= len(phone_digits) <= 15:
+            raw_phone = phone_match.group(1).strip()
+            data["customer_phone"] = ("+" if raw_phone.startswith("+") else "") + phone_digits
+    elif re.search(r"(?:этот|мой|текущий)\s+(?:номер|номер\s+WhatsApp)|по\s+этому\s+номеру", value):
+        # Explicit consent to use the current WhatsApp number is resolved by the webhook.
+        data["use_whatsapp_phone"] = True
+
     # Capture explicit location/date details from the customer's messages.
     address_match = re.search(r"(?:адрес(?:\s+объекта)?|находит(?:ся|ся\s+по\s+адресу)|по\s+адресу)\s*[:—-]?\s*([^\n]{5,180})", text, re.I)
     if address_match:
@@ -383,7 +403,9 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         return None
 
     details = session_data.get(session_id, {})
-    phone = chat_id.removesuffix("@s.whatsapp.net")
+    whatsapp_phone = chat_id.removesuffix("@s.whatsapp.net")
+    if details.get("use_whatsapp_phone") and not details.get("customer_phone"):
+        details["customer_phone"] = whatsapp_phone
     name = customer_name or details.get("customer_name") or session_meta.get(session_id, {}).get("customer_name")
     if str(name or "").strip().lower() in {"", "клиент", "неизвестно", "unknown"}:
         name = None
@@ -395,7 +417,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "дата": details.get("preferred_date"),
         "время": details.get("preferred_time"),
         "имя клиента": name,
-        "номер телефона": phone,
+        "контактный номер телефона": details.get("customer_phone"),
     }
     missing = [label for label, value in required.items() if value in (None, "", [])]
     if missing:
@@ -420,7 +442,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
 
     order.update({
         "client": name,
-        "phone": phone,
+        "phone": details["customer_phone"],
         "address": details["address"],
         "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type"),
         "area": details["area_sqm"],
