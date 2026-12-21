@@ -433,7 +433,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
     if order is None:
         order = {
             "id": f"wa-{uuid.uuid4()}",
-            "status": "Новая",
+            "status": "Подтверждена",
             "created_at": now_iso(),
             "source": "WhatsApp",
             "whatsapp_session_id": session_id,
@@ -453,6 +453,7 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "bathrooms": details.get("bathrooms", ""),
         "extras": details.get("extras", []),
         "notes": "Заказ подтверждён клиентом в WhatsApp.",
+        "next_action": "Назначить бригаду и согласовать выполнение.",
         "updated_at": now_iso(),
     })
     return order
@@ -750,21 +751,49 @@ def _evolution_connection(slot: str, create: bool = False):
 @app.get("/api/admin/evolution/connections")
 def admin_evolution_connections(authorization: str | None = Header(default=None)):
     require_admin(authorization)
+    # Read profile identity from Evolution; never expose instance tokens to the browser.
+    profiles = {}
+    try:
+        payload = _evolution_request("GET", "/instance/fetchInstances")
+        rows = payload if isinstance(payload, list) else payload.get("instances", []) if isinstance(payload, dict) else []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            profile = row.get("instance") if isinstance(row.get("instance"), dict) else row
+            instance_name = profile.get("instanceName") or profile.get("name")
+            if instance_name:
+                profiles[str(instance_name)] = profile
+    except HTTPException as exc:
+        print("EVOLUTION PROFILE LOOKUP ERROR:", exc.detail)
     result = []
     for definition in EVOLUTION_SLOTS:
         slot = definition["slot"]
         try:
             item, instance, state = _evolution_connection(slot, create=False)
             connected = state == "open"
-            if connected and not any(x.get("whatsapp_instance") == instance for x in crm_resources["team"]):
-                crm_resources["team"].append({
-                    "id": f"whatsapp-{slot}", "name": item["name"], "role": item["role"],
-                    "phone": "", "group": "Администрация" if slot == "owner" else "Менеджеры",
-                    "status": "Активен", "source": "evolution_whatsapp", "whatsapp_instance": instance,
-                })
-            result.append({"slot": slot, "name": item["name"], "instance": instance, "state": state, "connected": connected})
+            profile = profiles.get(instance, {})
+            raw_phone = profile.get("owner") or profile.get("ownerJid") or profile.get("number") or ""
+            phone = str(raw_phone).split("@", 1)[0].split(":", 1)[0].strip()
+            if phone and not phone.startswith("+"):
+                phone = "+" + phone
+            profile_name = str(profile.get("profileName") or "").strip()
+            if connected:
+                staff = next((x for x in crm_resources["team"] if x.get("whatsapp_instance") == instance), None)
+                if staff is None:
+                    staff = {"id": f"whatsapp-{slot}", "name": item["name"], "role": item["role"],
+                             "phone": phone, "group": "Администрация" if slot == "owner" else "Менеджеры",
+                             "status": "Активен", "source": "evolution_whatsapp", "whatsapp_instance": instance}
+                    crm_resources["team"].append(staff)
+                staff["phone"] = phone or staff.get("phone", "")
+                staff["whatsapp_profile_name"] = profile_name or staff.get("whatsapp_profile_name", "")
+                staff["status"] = "Активен"
+            result.append({"slot": slot, "name": item["name"], "employee_name": item["name"],
+                           "profile_name": profile_name or None, "phone": phone or None,
+                           "instance": instance, "state": state, "connected": connected})
         except HTTPException as exc:
-            result.append({"slot": slot, "name": definition["name"], "instance": None, "state": "not_created" if slot != "owner" else "not_configured", "connected": False, "error": exc.detail})
+            result.append({"slot": slot, "name": definition["name"], "employee_name": definition["name"],
+                           "instance": None, "state": "not_created" if slot != "owner" else "not_configured",
+                           "connected": False, "error": exc.detail})
     return {"connections": result}
 
 @app.post("/api/admin/evolution/{slot}/qr")
