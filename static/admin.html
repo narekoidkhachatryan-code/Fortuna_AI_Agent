@@ -330,6 +330,85 @@ td{padding:14px 10px;border-bottom:1px solid var(--line);font-size:14px;line-hei
 .chat-source-chip{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 4px 2px 0;padding:5px 9px;border:1px solid #c9a45f;border-radius:8px;background:#fff5dc;color:#5b4218;font-size:12px;font-weight:600;line-height:1.4;vertical-align:middle}.chat-source-chip b{font-weight:800}.chat-source-chip span{color:#745c35;font-weight:600}.chat-mode-label{display:inline-block;margin-left:6px;padding:3px 8px;border-radius:7px;background:var(--panel2);font-weight:600}.wa-identity{display:grid;gap:5px;margin:12px 0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;font-size:14px;line-height:1.5}
 .wa-identity strong{font-size:15px}.wa-connection-status{font-size:14px;line-height:1.55;min-height:42px}
 @media(max-width:700px){.content{padding-top:18px}.overview-order-alert{padding:15px}.appointment-card{padding:15px}}
+
+/* Fortuna workspace redesign — based on the supplied reference */
+:root{--bg:#f5f6f8;--panel:#fff;--panel2:#f7f8fa;--line:#e9eaee;--text:#17191d;--muted:#858991;--gold:#17191d;--gold2:#17191d;--green:#25845d;--red:#c65b55;--blue:#4778b9;--shadow:0 2px 12px rgba(18,24,32,.035)}
+:root[data-theme="dark"]{--bg:#111418;--panel:#1a1f25;--panel2:#222830;--line:#303740;--text:#f0f2f4;--muted:#9aa2ac;--gold:#f1f3f5;--gold2:#fff;--green:#61bd91;--red:#e27c75;--blue:#83aee0;--shadow:none}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px;background:var(--bg);color:var(--text)}
+.sidebar{width:190px;padding:25px 12px 16px;background:#f0f1f4;border-right:1px solid #e6e7eb}
+:root[data-theme="dark"] .sidebar{background:#171b20;border-color:var(--line)}
+.logo{padding:2px 13px 31px;color:var(--text);font-size:16px;letter-spacing:.13em;font-weight:850}
+.logo:before{content:"◢";display:inline-grid;place-items:center;width:27px;height:27px;margin-right:8px;border-radius:7px;background:#17191d;color:white;font-size:18px;vertical-align:middle}
+.logo small{margin:3px 0 0 36px;font-size:8px;letter-spacing:.18em;color:var(--muted)}
+.nav-label{font-size:9px;letter-spacing:.11em;padding:14px 12px 8px}
+.nav button{padding:11px 12px;margin:3px 0;border-radius:11px;color:#555b64;font-size:13px;gap:11px}
+.nav button.active{background:#17191d;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.nav button:hover:not(.active){background:#e5e7eb;color:var(--text)}
+:root[data-theme="dark"] .nav button:hover:not(.active){background:#252c34}
+.ico{font-size:16px}
+.user-chip{border-color:#dedfe4}
+.avatar{background:#e2e4e9;color:#292d34}
+.main{margin-left:190px}
+.topbar{height:66px;padding:0 25px;background:var(--panel);border-bottom:1px solid var(--line);gap:20px}
+.topbar-brand{min-width:170px}
+.brand-mark{width:36px;height:36px;flex-basis:36px;border-radius:10px;background:#17191d;font-size:18px}
+.topbar-brand-copy strong{font-size:14px;letter-spacing:.12em}
+.topbar-brand-copy small{font-size:8px;letter-spacing:.14em}
+.topbar-search{height:38px;display:flex;align-items:center;gap:9px;flex:1;max-width:520px;padding:0 13px;border:1px solid #eceef1;border-radius:22px;background:#f6f7f9;color:#7f858e}
+.topbar-search>span{font-size:22px;line-height:1}
+.topbar-search input{width:100%;border:0;outline:0;background:transparent;color:#272b31;font-size:12px}
+.topbar-search input::placeholder{color:#969ba3}
+:root[data-theme="dark"] .topbar-search{background:var(--panel2);border-color:var(--line)}
+:root[data-theme="dark"] .topbar-search input{color:var(--text)}
+.topbar-right{gap:12px}
+.admin-avatar{width:31px;height:31px;display:grid;place-items:center;border-radius:50%;background:#17191d;color:#fff;font-weight:700;font-size:12px}
+.page-title{font-size:13px}
+.live{font-size:10px}
+.content{max-width:1600px;padding:26px 25px 40px}
+.welcome{margin-bottom:20px}
+.welcome h2{font-size:27px;font-weight:760;letter-spacing:-.6px}
+.welcome p{font-size:13px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:15px}
+.stat{position:relative;padding:17px 18px;border:1px solid #eceef1;border-radius:16px;box-shadow:0 2px 10px rgba(20,24,32,.025)}
+.stat-label{font-size:12px;color:#6f747d;display:flex;align-items:center;gap:8px}
+.metric-icon{width:31px;height:31px;display:inline-grid;place-items:center;border-radius:50%;background:#f0f1f4;color:#292d34;font-size:15px}
+.stat-value{font-size:27px;margin-top:12px;letter-spacing:-.7px}
+.stat-note{font-size:11px;margin-top:4px}
+.grid-two{gap:14px}
+.card,.chat-list,.chat-detail{border:1px solid #eceef1;border-radius:15px;box-shadow:0 2px 10px rgba(20,24,32,.025)}
+.card{padding:17px}
+.card h3{font-size:15px;font-weight:750}
+.card-head{margin-bottom:13px}
+.btn{border-radius:9px;min-height:37px;padding:8px 13px;font-size:12px}
+.btn.secondary{background:#f2f3f5;color:#30343a;border-color:#eceef1}
+.btn.ghost{color:var(--text);border-color:var(--line)}
+.badge{font-size:10px;font-weight:650;padding:5px 9px}
+.table-wrap{border-radius:10px}
+th{font-size:10px;letter-spacing:.07em;padding:10px 8px}
+td{font-size:12px;padding:12px 8px}
+.overview-order-alert{border-radius:14px;margin-bottom:15px}
+.overview-order-alert strong{font-size:15px}
+.overview-order-alert-item{border-radius:10px}
+.note{background:#f4f5f6;color:#636a73}
+.chat-layout{grid-template-columns:minmax(270px,.78fr) minmax(0,1.6fr);gap:14px}
+.chat-item{padding:13px 14px}
+.chat-item:hover,.chat-item.selected{background:#f4f5f7}
+.chat-item-avatar{border-radius:50%;background:#eff0f3;color:#333943}
+.chat-detail-head{padding:16px}
+.chat-messages{background:#fff;padding:20px}
+:root[data-theme="dark"] .chat-messages{background:var(--panel)}
+.bubble{font-size:13px;padding:12px 15px;border-radius:14px}
+.customer{background:#f0f1f3;color:#252930}
+.agent{background:#e9f4ed;color:#245b3d}
+.staff{background:#edf2f8;color:#355b83}
+.appointment-card,.service-card,.setting-tile{border-radius:14px;box-shadow:0 2px 10px rgba(20,24,32,.025)}
+.appointment-card{padding:18px}
+.order-next-action{border-radius:10px}
+.kanban-col{border-radius:12px}
+.field{border-radius:10px}
+#seed-demo,#seed-demo-overview{display:none!important}
+@media(max-width:1050px) and (min-width:651px){.sidebar{width:76px}.main{margin-left:76px}.topbar{padding:0 18px}.topbar-brand{min-width:0}.topbar-search{max-width:420px}}
+@media(max-width:650px){.topbar{height:66px;padding:0 12px}.topbar-brand{min-width:0}.topbar-brand-copy small{display:none}.topbar-search{max-width:none;height:35px;padding:0 9px}.topbar-search input{font-size:11px}.topbar-right{gap:5px}.topbar-right .live{display:none}.admin-avatar{display:none}.content{padding:137px 13px 28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:13px}.stat-value{font-size:24px}.welcome h2{font-size:24px}}
 </style></head><body>
 <section class="login" id="login"><div class="login-card"><div class="brand">FORTUNA PERSONAL</div><h1>Панель управления</h1><p class="muted">Защищённая CRM-панель владельца Fortuna Personal.</p><form id="login-form"><input class="field" id="password" type="password" placeholder="Пароль администратора" required><button class="btn" style="width:100%" type="submit">Войти в систему</button><p id="login-error" class="muted"></p></form></div></section>
 <div class="app" id="app"><aside class="sidebar"><div class="logo">FORTUNA PERSONAL<small>MANAGEMENT SYSTEM</small></div><nav class="nav">
@@ -337,9 +416,9 @@ td{padding:14px 10px;border-bottom:1px solid var(--line);font-size:14px;line-hei
 <button class="active" data-view="overview"><span class="ico" aria-hidden="true">📊</span><span>Обзор</span></button><button data-view="chats"><span class="ico" aria-hidden="true">✉️</span><span>Переписки</span></button><button data-view="orders"><span class="ico" aria-hidden="true">📋</span><span>Записи и заказы</span></button>
 <div class="nav-label">Управление компанией</div><button data-view="services"><span class="ico" aria-hidden="true">🧹</span><span>Услуги</span></button><button data-view="prices"><span class="ico" aria-hidden="true">🏷️</span><span>Прайс-лист</span></button><button data-view="team"><span class="ico" aria-hidden="true">👥</span><span>Сотрудники</span></button><button data-view="settings"><span class="ico" aria-hidden="true">⚙</span><span>Настройки</span></button>
 </nav><div class="side-bottom"><div class="user-chip"><div class="avatar">F</div><div>Администратор<small>Fortuna Personal</small></div></div><button class="btn secondary" id="logout" style="width:100%">Выйти</button></div></aside>
-<main class="main"><header class="topbar"><div class="topbar-brand"><div class="brand-mark">F</div><div class="topbar-brand-copy"><strong>Fortuna Personal</strong><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div></div><div class="topbar-right"><div class="page-title" id="page-title">Обзор</div><span class="live" id="live-status">● Система активна · синхронизация</span><button class="btn secondary theme-toggle" id="theme-toggle" type="button">☀ Светлая</button></div></header><div class="content">
+<main class="main"><header class="topbar"><div class="topbar-brand"><div class="brand-mark">F</div><div class="topbar-brand-copy"><strong>FORTUNA</strong><small>AI AGENT · WORKSPACE</small></div></div><div class="topbar-search"><span>⌕</span><input id="global-search" type="search" placeholder="Поиск по диалогам, заявкам, клиентам…"></div><div class="topbar-right"><span class="live" id="live-status">● Система активна · синхронизация</span><button class="btn secondary theme-toggle" id="theme-toggle" type="button">☀ Светлая</button><div class="admin-avatar" title="Администратор">A</div></div></header><div class="content">
 <section class="view active" id="view-overview"><div class="welcome"><div><h2>Обзор компании</h2><p>Операционная сводка Fortuna Personal</p></div><button class="btn secondary" id="refresh"><span aria-hidden="true">↻</span> Обновить</button></div><div class="stats">
-<div class="stat"><div class="stat-label"><span class="metric-icon">▤</span> Всего диалогов</div><div class="stat-value" id="s-total">0</div><div class="stat-note">Все обращения в системе</div></div><div class="stat"><div class="stat-label"><span class="metric-icon">✉</span> Новые обращения</div><div class="stat-value" id="s-new">0</div><div class="stat-note">Ожидают обработки</div></div><div class="stat"><div class="stat-label"><span class="metric-icon">▣</span> Активные заказы</div><div class="stat-value" id="s-orders">0</div><div class="stat-note">В работе и подтверждены</div></div></div>
+<div class="stat"><div class="stat-label"><span class="metric-icon">▤</span> Всего диалогов</div><div class="stat-value" id="s-total">0</div><div class="stat-note">Все обращения в системе</div></div><div class="stat"><div class="stat-label"><span class="metric-icon">✉</span> Новые обращения</div><div class="stat-value" id="s-new">0</div><div class="stat-note">Ожидают обработки</div></div><div class="stat"><div class="stat-label"><span class="metric-icon">▣</span> Активные заказы</div><div class="stat-value" id="s-orders">0</div><div class="stat-note">В работе и подтверждены</div></div><div class="stat"><div class="stat-label"><span class="metric-icon">◷</span> Требуют внимания</div><div class="stat-value" id="s-attention">0</div><div class="stat-note">Нужно уточнить или назначить</div></div></div>
 <div id="overview-orders-alert" class="overview-order-alert" hidden aria-live="polite"></div><div class="grid-two"><div class="card"><div class="card-head"><h3><span class="heading-icon">◷</span> Последние обращения</h3><button class="btn secondary" data-goto="chats">Все переписки</button> <button class="btn ghost" id="seed-demo-overview">✚ Создать демо-данные</button></div><div class="table-wrap"><table><thead><tr><th>КЛИЕНТ</th><th>ПОСЛЕДНЕЕ СООБЩЕНИЕ</th><th>СТАТУС</th><th>ВРЕМЯ</th></tr></thead><tbody id="recent-table"></tbody></table></div></div><div class="card"><div class="card-head"><h3><span class="heading-icon">⚡</span> Быстрые действия</h3></div><p class="muted">Часто используемые инструменты менеджера.</p><button class="btn secondary" data-goto="orders" style="width:100%;margin:5px 0"><span aria-hidden="true">＋</span> Создать заявку</button><button class="btn secondary" data-goto="chats" style="width:100%;margin:5px 0"><span aria-hidden="true">☏</span> Открыть переписки</button><button class="btn secondary" data-goto="prices" style="width:100%;margin:5px 0"><span aria-hidden="true">₸</span> Изменить прайс-лист</button><div class="note" style="margin-top:14px">AI и менеджеры работают в одном списке диалогов. Менеджер может перехватить любой доступный диалог.</div></div></div>
 <div class="card section-gap"><div class="card-head"><h3><span class="heading-icon">▥</span> Воронка заказов</h3><button class="btn secondary" data-goto="orders">Открыть заявки</button></div><div class="grid-two" id="overview-pipeline"></div></div></section>
 <section class="view" id="view-chats"><div class="welcome"><div><h2>Переписки</h2><p>Контроль диалогов и переключение между AI и менеджером</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge green"><span aria-hidden="true">●</span> LIVE · обновление данных</span><button class="btn" id="seed-demo">✚ Создать тестовые чаты</button></div></div><div class="toolbar"><input class="field" id="chat-search" placeholder="⌕  Поиск по имени или сообщению"><select class="field" id="chat-filter"><option value="">Все диалоги</option><option value="new">Новые</option><option value="open">В работе</option><option value="closed">Закрытые</option></select></div><div class="chat-layout"><div class="chat-list"><div class="chat-list-head"><strong><span class="heading-icon">▤</span> Входящие диалоги</strong><span class="muted" id="chat-count" style="float:right"></span></div><div id="chat-items"></div></div><div class="chat-detail"><div class="chat-detail-head"><div class="chat-person"><button class="btn secondary chat-back" id="chat-back" type="button" aria-label="Назад">←</button><div class="chat-avatar" id="detail-avatar">К</div><div class="chat-person-copy"><strong id="detail-title">Выберите диалог</strong><div class="muted" id="detail-sub">В сети</div></div></div><div class="chat-head-actions"><button class="btn secondary chat-icon-btn chat-action-test" id="simulate-customer" type="button" aria-label="Отправить тестовое сообщение от клиента" title="Тестовое сообщение" disabled><span aria-hidden="true">＋</span><span class="chat-action-label">Тестовое сообщение</span></button><button class="btn ghost chat-icon-btn chat-action-takeover" id="ai-toggle" type="button" aria-label="Перехватить диалог" title="Перехватить диалог" disabled><span aria-hidden="true">✋</span><span class="chat-action-label">Взять диалог</span></button></div></div><div class="chat-messages" id="chat-messages"><div class="empty">Выберите диалог слева</div></div><form class="reply customer-test-composer" id="customer-test-form" hidden><textarea id="customer-test-text" placeholder="Сообщение от имени клиента..." disabled></textarea><div class="composer-actions"><button class="btn secondary" id="customer-test-cancel" type="button"><span aria-hidden="true">×</span> Отмена</button><button class="btn secondary" id="customer-test-send" type="submit" disabled><span aria-hidden="true">➤</span> Отправить</button></div></form><form class="reply" id="reply-form"><textarea id="reply-text" placeholder="Написать сообщение..." disabled></textarea><button class="btn" id="reply-send" disabled><span aria-hidden="true">➤</span> Отправить</button></form><details class="chat-extra"><summary><span class="heading-icon">◉</span> Данные и анализ клиента</summary><div class="chat-extra-controls"><button class="btn secondary" id="reanalyze-lead" type="button" disabled><span aria-hidden="true">✧</span> Обновить AI-анализ</button><select class="field" id="status-select" style="width:auto;margin:0" disabled><option value="new">Новая</option><option value="open">В работе</option><option value="closed">Закрыта</option></select><label class="lead-qualification"><select class="field" id="lead-status-select" disabled aria-label="Квалификация клиента"><option value="warm">Тёплый</option><option value="hot">Горячий</option><option value="cold">Холодный</option><option value="in_progress">В обработке</option><option value="follow_up">Нужно дожать</option></select></label></div><div class="lead-insights" id="lead-insights" hidden></div></details></div></div></section>
@@ -367,7 +446,7 @@ $('customer-test-form').onsubmit=async e=>{e.preventDefault();const message=$('c
 
 function leadLabel(s){return ({hot:'Горячий',warm:'Тёплый',cold:'Холодный',in_progress:'В обработке',follow_up:'Нужно дожать'})[s]||'Тёплый'}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function time(v){return v?new Date(v).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—'}function money(v){return v===null||v===undefined||v===''?'Уточняется':Number(v).toLocaleString('ru-RU')+' '+(state.pricing?.currency||'KZT')}function label(s){return s==='closed'?'Закрыта':s==='open'?'В работе':'Новая'}function cls(s){return s==='closed'?'gray':s==='open'?'green':''}
 async function loadAll(){try{let [a,p,o,t,w]=await Promise.all([api('/api/admin/conversations'),api('/api/admin/pricing'),api('/api/admin/resources/orders'),api('/api/admin/resources/team'),api('/api/admin/resources/whatsapp_numbers')]);state.conversations=a.conversations;state.pricing=p.pricing;state.orders=o.items;state.team=t.items;state.whatsappNumbers=w.items;renderAll();if(state.selected)await loadDetail(state.selected,true,true);$('live-status').textContent='● Синхронизировано · '+new Date().toLocaleTimeString('ru-RU')}catch(e){console.error(e);$('live-status').textContent='● Ошибка синхронизации'}}
-function renderAll(){let cs=state.conversations,active=state.orders.filter(x=>!['Завершена','Отменена'].includes(x.status));$('s-total').textContent=cs.length;$('s-new').textContent=cs.filter(x=>x.status==='new').length;$('s-orders').textContent=active.length;
+function renderAll(){let cs=state.conversations,active=state.orders.filter(x=>!['Завершена','Отменена'].includes(x.status));$('s-total').textContent=cs.length;$('s-new').textContent=cs.filter(x=>x.status==='new').length;$('s-orders').textContent=active.length;$('s-attention').textContent=state.orders.filter(x=>['Новая','Требует уточнения','Требует назначения'].includes(x.status)).length;
 $('recent-table').innerHTML=cs.slice(0,7).map(c=>'<tr><td>'+esc(c.customer_name||'Клиент')+'</td><td>'+esc(c.last_message||'—').slice(0,52)+'</td><td><span class="badge '+cls(c.status)+'">'+label(c.status)+'</span></td><td>'+time(c.updated_at)+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">Пока нет обращений</td></tr>';
 let stages=['Новая','Подтверждена','Назначена','Выполняется','Завершена'];$('overview-pipeline').innerHTML=stages.map(s=>'<div class="kpi-line"><span><span class="heading-icon">'+({Новая:'✚',Подтверждена:'✓',Назначена:'♧',Выполняется:'⚒',Завершена:'★'})[s]+'</span>'+s+'</span><strong>'+state.orders.filter(o=>o.status===s).length+'</strong></div>').join('');
 const pending=state.orders.filter(o=>!['Завершена','Отменена'].includes(o.status)).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
@@ -457,5 +536,6 @@ function renderPricing(){let p=state.pricing;$('minimum').value=p.minimum_order_
 async function savePricing(){state.pricing.services_catalog=state.pricing.services_catalog||[];await api('/api/admin/pricing',{method:'PUT',body:JSON.stringify({pricing:state.pricing})});renderAll();if($('view-services').classList.contains('active'))renderServices();if($('view-prices').classList.contains('active'))renderPricing()}
 $('save-prices').onclick=async()=>{state.pricing.minimum_order_price=Number($('minimum').value)||0;state.pricing.currency=$('currency').value;Object.keys(state.pricing.cleaning_types||{}).forEach(k=>state.pricing.cleaning_types[k]=Number($('rate-'+k).value)||0);Object.keys(state.pricing.extra_services||{}).forEach(k=>state.pricing.extra_services[k]=Number($('extra-'+k).value)||0);await savePricing()};
 async function checkHealth(){try{let h=await fetch('/api/health').then(r=>r.json());$('system-status').textContent=h.status==='ok'?'Сервер доступен':'Проблема соединения';$('model-status').textContent=h.model||'—';$('key-status').textContent=h.gemini_configured?'Подключён':'Не задан';$('key-status').className='badge '+(h.gemini_configured?'green':'gray')}catch(e){$('system-status').textContent='Сервер недоступен'}}
+$('global-search').addEventListener('keydown',e=>{if(e.key==='Enter'){const q=e.currentTarget.value.trim();if(!q)return;goto('chats');$('chat-search').value=q;renderChats();}});
 const savedTheme=localStorage.getItem('fortuna_theme')||'light';document.documentElement.dataset.theme=savedTheme;function syncThemeButton(){const b=$('theme-toggle');if(b)b.textContent=document.documentElement.dataset.theme==='light'?'☾ Тёмная':'☀ Светлая'}$('theme-toggle').onclick=()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;localStorage.setItem('fortuna_theme',next);syncThemeButton()};syncThemeButton();if(token)appView();else loginView();
 </script></body></html>
