@@ -6,5 +6,6 @@ function read(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)|
 function apply(){const p=read();Object.entries(fields).forEach(([k,id])=>{const el=$(id);if(!el)return;if(el.type==='checkbox')el.checked=!!p[k];else el.value=p[k]??defaults[k]});}
 function save(){const p={};Object.entries(fields).forEach(([k,id])=>{const el=$(id);if(el)p[k]=el.type==='checkbox'?el.checked:el.value});localStorage.setItem(KEY,JSON.stringify(p));if(p.theme){document.documentElement.dataset.theme=p.theme;localStorage.setItem('fortuna_theme',p.theme);const t=$('theme-toggle');if(t)t.textContent=p.theme==='light'?'☾ Тёмная':'☀ Светлая'}const b=$('save-preferences');if(b){b.textContent='✓ Сохранено';setTimeout(()=>b.textContent='✓ Сохранить изменения',1500)}}
 function init(){apply();$('save-preferences')?.addEventListener('click',save);$('pref-logout')?.addEventListener('click',()=>$('logout')?.click());document.querySelectorAll('[data-view="preferences"]').forEach(x=>x.addEventListener('click',apply));}
+window.FortunaPreferences={apply,save};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
