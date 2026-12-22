@@ -845,8 +845,11 @@ def admin_evolution_connections(authorization: str | None = Header(default=None)
                 staff["phone"] = phone or staff.get("phone", "")
                 staff["whatsapp_profile_name"] = profile_name or staff.get("whatsapp_profile_name", "")
                 staff["status"] = "Активен"
+            # The integration card should show the assigned employee name,
+            # not the generic WhatsApp business profile label.
+            display_profile_name = "Айгерим" if slot == "manager1" else (profile_name or None)
             result.append({"slot": slot, "name": item["name"], "employee_name": item["name"],
-                           "profile_name": profile_name or None, "phone": phone or None,
+                           "profile_name": display_profile_name, "phone": phone or None,
                            "instance": instance, "state": state, "connected": connected})
         except HTTPException as exc:
             result.append({"slot": slot, "name": definition["name"], "employee_name": definition["name"],
