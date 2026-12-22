@@ -23,6 +23,7 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 PRICING_FILE = BASE_DIR / "pricing.json"
+KNOWLEDGE_FILE = BASE_DIR / "knowledge.json"
 
 app = FastAPI(title="Fortuna Personal AI Assistant")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -99,6 +100,10 @@ class StatusUpdate(BaseModel):
 
 class PricingUpdate(BaseModel):
     pricing: dict
+
+class KnowledgeUpdate(BaseModel):
+    articles: List[dict] = Field(default_factory=list)
+    categories: List[str] = Field(default_factory=list)
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -484,6 +489,21 @@ def calculate_demo_estimate(data: dict, pricing: dict):
     }
 
 
+def load_knowledge():
+    try:
+        data = json.loads(KNOWLEDGE_FILE.read_text(encoding="utf-8"))
+        return {"articles": data.get("articles", []), "categories": data.get("categories", [])}
+    except (OSError, json.JSONDecodeError):
+        return {"articles": [], "categories": ["Услуги и уборка", "Цены и оплата", "Заказы и заявки", "О компании", "Частые вопросы", "Контакты", "Другое"]}
+
+def knowledge_context() -> str:
+    data = load_knowledge()
+    published = [a for a in data["articles"] if a.get("status") == "published" and a.get("title") and a.get("content")]
+    if not published:
+        return "\n\nБАЗА ЗНАНИЙ: опубликованных статей пока нет. Не выдумывай отсутствующие сведения."
+    entries = [{"category": a.get("category", "Другое"), "title": a["title"], "content": a["content"]} for a in published]
+    return "\n\nОПУБЛИКОВАННЫЕ СТАТЬИ БАЗЫ ЗНАНИЙ FORTUNA PERSONAL (используй только подходящие подтверждённые сведения):\n" + json.dumps(entries, ensure_ascii=False)
+
 def load_pricing():
     try:
         return json.loads(PRICING_FILE.read_text(encoding="utf-8"))
@@ -599,6 +619,32 @@ def admin_update_status(session_id: str, body: StatusUpdate, authorization: str 
     meta["status"] = body.status
     meta["updated_at"] = now_iso()
     return {"ok": True}
+
+@app.get("/api/admin/knowledge")
+def admin_get_knowledge(authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    return load_knowledge()
+
+@app.put("/api/admin/knowledge")
+def admin_save_knowledge(body: KnowledgeUpdate, authorization: str | None = Header(default=None)):
+    require_admin(authorization)
+    if len(body.articles) > 1000:
+        raise HTTPException(status_code=400, detail="Too many knowledge articles")
+    clean_articles = []
+    for article in body.articles:
+        clean_articles.append({
+            "id": str(article.get("id", ""))[:100],
+            "title": str(article.get("title", ""))[:160],
+            "category": str(article.get("category", "Другое"))[:80],
+            "content": str(article.get("content", ""))[:20000],
+            "status": "published" if article.get("status") == "published" else "draft",
+            "cover_url": str(article.get("cover_url", ""))[:1000],
+            "updated_at": str(article.get("updated_at", now_iso()))[:80],
+        })
+    categories = list(dict.fromkeys(str(x).strip()[:80] for x in body.categories if str(x).strip()))[:100]
+    data = {"articles": clean_articles, "categories": categories}
+    KNOWLEDGE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    return {"ok": True, **data}
 
 @app.get("/api/admin/pricing")
 def admin_get_pricing(authorization: str | None = Header(default=None)):
