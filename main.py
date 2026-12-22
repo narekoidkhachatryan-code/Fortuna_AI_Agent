@@ -417,7 +417,7 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
 
 
 def guard_repeated_intake_question(reply: str, details: dict) -> str:
-    """Remove a question asking for a field already collected."""
+    """Remove only an actual question that asks for a field already collected."""
     fields = [
         (r"площад\w*|сколько\s*(?:квадрат|метр|м²)", "area_sqm", "Подскажите площадь объекта в м²."),
         (r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*", "property_type", "Какой это объект: квартира, дом или офис?"),
@@ -429,14 +429,30 @@ def guard_repeated_intake_question(reply: str, details: dict) -> str:
         (r"врем|во сколько|к какому часу", "preferred_time", "На какое время планируете уборку?"),
         (r"телефон|номер для связи|whatsapp", "customer_phone", "Оставьте контактный номер или подтвердите номер WhatsApp."),
     ]
-    normalized = reply.lower().replace("ё", "е")
-    repeated = next((field for pattern, field, _ in fields if re.search(pattern, normalized) and details.get(field) not in (None, "", [])), None)
-    if not repeated:
-        return reply
     parts = re.split(r"(?<=[.!?])\s+", reply.strip())
-    kept = [part for part in parts if not any(field == repeated and re.search(pattern, part.lower().replace("ё", "е")) for pattern, field, _ in fields)]
+    removed_fields = set()
+    kept = []
+    for part in parts:
+        normalized = part.lower().replace("ё", "е")
+        is_question = "?" in part or re.search(r"\b(?:подскажите|уточните|назовите|оставьте|сколько|какой|какая|какое|когда|где)\b", normalized)
+        matched = next(
+            (field for pattern, field, _ in fields
+             if is_question and re.search(pattern, normalized)
+             and details.get(field) not in (None, "", [])),
+            None,
+        )
+        if matched:
+            removed_fields.add(matched)
+        elif part:
+            kept.append(part)
+    if not removed_fields:
+        return reply
     cleaned = " ".join(kept).strip()
-    next_question = next((question for _, field, question in fields if details.get(field) in (None, "", []) and field != repeated), None)
+    next_question = next(
+        (question for _, field, question in fields
+         if details.get(field) in (None, "", []) and field not in removed_fields),
+        None,
+    )
     if next_question and not cleaned.endswith("?"):
         cleaned = (cleaned + " " + next_question).strip()
     return cleaned or next_question or "Спасибо, эту информацию уже записал. Продолжим оформление."
