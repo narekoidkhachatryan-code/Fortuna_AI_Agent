@@ -550,3 +550,19 @@ tbody tr:hover{background:#F8FAFC!important}
  .knowledge-editor-footer>div{width:100%!important}.knowledge-editor-footer .btn{flex:1!important}
  .table-wrap{overflow-x:auto!important}
 }
+
+/* Dashboard visualization — values are calculated only from persisted CRM records */
+:root[data-theme="dark"]{color-scheme:light!important}
+.overview-chart-card{padding:15px 17px!important}
+.overview-chart-card .card-head p{margin:4px 0 0;font-size:10px}
+.overview-orders-chart{min-height:150px;padding:8px 4px 0}
+.overview-chart-bars{height:132px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(8px,2vw,24px);align-items:end;padding:0 12px;border-bottom:1px solid #E8EBF0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#F0F2F5 32px)}
+.overview-chart-col{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;min-width:0}
+.overview-chart-col strong{font-size:10px;font-weight:700;color:#394252}
+.overview-chart-track{height:86px;width:min(30px,65%);display:flex;align-items:flex-end;background:#F0F2F5;border-radius:7px 7px 0 0;overflow:hidden}
+.overview-chart-track i{display:block;width:100%;min-height:3px;background:linear-gradient(180deg,#416B9D,#142B50);border-radius:7px 7px 0 0}
+.overview-chart-col small{font-size:9px;color:#777E89;white-space:nowrap;text-transform:capitalize}
+.overview-chart-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 0;font-size:10px;color:#777E89}
+.overview-chart-foot strong{font-size:13px;color:#17191D}
+.overview-chart-empty{min-height:135px;display:grid;place-items:center;text-align:center;padding:16px;color:#777E89;font-size:11px}
+@media(max-width:760px){.overview-chart-bars{gap:6px;padding:0 3px}.overview-chart-track{width:min(24px,75%)}.overview-chart-col small{font-size:8px}}
