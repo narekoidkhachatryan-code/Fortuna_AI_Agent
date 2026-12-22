@@ -737,7 +737,7 @@ let whatsappConnections=[],whatsappConnectionsPoller=null,whatsappQrPollers={},w
  el.innerHTML=whatsappConnections.map(c=>{
   const connected=c.connected;
   const qr=c.qr_image?'<div class="wa-connection-qr"><img alt="QR '+esc(c.name)+'" src="'+c.qr_image+'"></div>':'<div class="wa-connection-qr muted">'+(connected?'Аккаунт WhatsApp успешно связан':'QR появится после нажатия кнопки')+'</div>';
-  const identity=connected?'<div class="wa-identity"><div><span class="muted">Сотрудник</span><br><strong>'+esc(c.employee_name||c.name)+'</strong></div><div><span class="muted">Имя профиля WhatsApp</span><br><strong>'+esc(c.profile_name||'Имя профиля не получено')+'</strong></div><div><span class="muted">Номер WhatsApp</span><br><strong>'+esc(c.phone||'Номер не получен от WhatsApp')+'</strong></div></div>':'';
+  const identity=connected?'<div class="wa-identity"><div><span class="muted">Имя аккаунта</span><br><strong>'+esc(c.employee_name||c.name)+'</strong></div><div><span class="muted">Номер WhatsApp</span><br><strong>'+esc(c.phone||'Номер не получен от WhatsApp')+'</strong></div></div>':'';
   const status=connected?'Этот номер подключён и принимает сообщения в общую CRM.':(c.error||'Ожидает сканирования QR-кода.');
   return '<div class="wa-connection"><div class="wa-connection-head"><strong>'+esc(c.name)+'</strong><span class="badge '+(connected?'green':'gray')+'">'+(connected?'Подключён':c.state==='not_created'?'Не создан':'Не подключён')+'</span></div>'+qr+identity+'<div class="wa-connection-status">'+esc(status)+'</div><button class="btn '+(connected?'secondary':'')+'" data-wa-qr="'+esc(c.slot)+'" '+(connected?'disabled':'')+'>'+(connected?'WhatsApp подключён':'Получить QR-код')+'</button></div>';
  }).join('');
