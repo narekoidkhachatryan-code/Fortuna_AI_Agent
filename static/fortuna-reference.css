@@ -81,3 +81,104 @@
 @media (min-width:1201px){
   .chat-layout{grid-template-columns:minmax(240px,320px) minmax(0,1fr) 230px}
 }
+
+
+/* Reference alignment pass 2 — match the supplied 1280px desktop proportions */
+:root{
+  --bg:#f6f6fa;--panel:#fff;--panel2:#f8f8fb;--line:#e9e9ef;
+  --text:#15161a;--muted:#777b84;--gold:#15161a;--gold2:#15161a;
+  --green:#168b59;--blue:#4779c4;--shadow:0 2px 10px rgba(18,20,30,.025)
+}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:13px}
+.sidebar{width:188px;padding:25px 12px 12px;background:#f1f1f5;border-right:1px solid #e8e8ed}
+.main{margin-left:188px}
+.logo{padding:0 7px 35px;gap:9px;font-size:15px;letter-spacing:.11em}
+.fortuna-symbol{width:33px;height:33px;flex:0 0 33px;border-radius:0;background:transparent;color:#111;font-size:0;clip-path:none;position:relative}
+.fortuna-symbol:before{content:"";position:absolute;inset:3px 1px 4px 1px;background:#111;clip-path:polygon(0 18%,100% 0,78% 34%,32% 43%,22% 65%,77% 50%,60% 79%,13% 100%,0 84%)}
+.logo small{font-size:8px;letter-spacing:.2em;margin:2px 0 0}
+.nav button{min-height:39px;padding:9px 10px;margin:3px 0;border-radius:10px;font-size:13px}
+.nav button.active{background:#171719;color:#fff;box-shadow:none}
+.nav .ico{font-size:17px}
+.topbar{height:64px;padding:0 20px;background:var(--bg)}
+.topbar-search{height:39px;max-width:555px;background:#fff;border:1px solid #e9e9ef;border-radius:22px;padding:0 14px}
+.topbar-right{gap:13px}
+.content{max-width:none;padding:16px 20px 26px}
+.view h2{font-size:29px;line-height:1.18;letter-spacing:-.65px;font-weight:760}
+.welcome{margin-bottom:16px;align-items:center}
+.welcome p{font-size:13px;line-height:1.4}
+.card,.stat,.chat-list,.chat-detail,.chat-info-panel,.orders-stat,.orders-toolbar,.orders-table-card,.order-detail-panel,.services-stat,.services-toolbar,.services-table-card,.service-edit-panel,.preference-card{
+ background:#fff;border:1px solid #e9e9ef;border-radius:15px;box-shadow:0 2px 9px rgba(20,22,30,.025)
+}
+.card{padding:15px}
+.card h3,.card-head h3{font-size:14px;font-weight:750}
+.btn{min-height:36px;border-radius:10px;padding:8px 13px;font-size:12px;background:#171719;border-color:#171719}
+.btn.secondary{background:#fff;border-color:#e1e1e7;color:#171719}
+.field{background:#fff;border:1px solid #e5e5eb;border-radius:10px;padding:9px 11px;font-size:12px}
+.badge{font-size:10px}
+.stats{gap:11px;margin-bottom:14px}
+.stat{padding:14px 16px}
+.stat-value{font-size:24px;margin-top:8px}
+.stat-label{font-size:11px}
+.preferences-tabs{gap:7px;padding:1px 0 13px}
+.preferences-tabs span{padding:8px 12px;font-size:11px;border-radius:18px;border-color:#e8e8ed}
+.preferences-tabs span.active{background:#171719;color:#fff}
+.preferences-layout{grid-template-columns:minmax(0,1fr) 250px;gap:12px}
+.preferences-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.preference-card{padding:13px}
+.preference-card .card-head{margin-bottom:10px}
+.pref-field{grid-template-columns:minmax(112px,.9fr) minmax(0,1.1fr);gap:8px;margin:8px 0;font-size:11px}
+.pref-field .field{padding:8px 9px;font-size:11px;min-height:34px}
+.pref-switch{font-size:11px;margin:11px 0}
+.preferences-aside{gap:10px}
+.preferences-aside .card{padding:14px}
+.pref-status-row{padding:8px 0;font-size:11px}
+.uptime-card{margin-top:11px;padding:11px;border-radius:10px}
+.integration-note{border-radius:13px;background:#fff;border-color:#e9e9ef}
+#whatsapp-connections-card{margin-top:0}
+#whatsapp-connections-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wa-connection{border-radius:13px;padding:12px}
+.wa-connection-qr{min-height:150px;border-color:#ececf1}
+.chat-welcome h2,.orders-welcome h2,.services-welcome h2{font-size:29px}
+.chat-layout{grid-template-columns:minmax(250px,1fr) minmax(340px,1.18fr) minmax(210px,.72fr);gap:8px;min-height:calc(100vh - 155px)}
+.chat-list,.chat-detail,.chat-info-panel{min-height:calc(100vh - 155px);border-radius:15px}
+.chat-list{max-height:calc(100vh - 155px)}
+.chat-detail{height:calc(100vh - 155px)}
+.chat-item{padding:11px 12px}
+.chat-detail-head{padding:12px 14px}
+.chat-messages{padding:15px;background:#fff}
+.bubble{font-size:13px;line-height:1.48}
+.orders-stats,.services-stats{gap:9px;margin-bottom:13px}
+.orders-stat,.services-stat{padding:11px}
+.orders-workspace{grid-template-columns:minmax(0,1fr) 270px;gap:10px}
+.orders-toolbar,.services-toolbar{padding:10px}
+.orders-ref-table th,.services-ref-table th{padding:10px 8px}
+.orders-ref-table td,.services-ref-table td{padding:9px 8px}
+.order-detail-panel,.service-edit-panel{padding:13px}
+.services-workspace{grid-template-columns:minmax(0,1fr) 270px;gap:10px}
+.sidebar-promo{background:#e6e6eb;border-radius:13px}
+.promo-scene{height:82px;background:linear-gradient(145deg,#d9dadd,#f6f6f7 48%,#c8cbca)}
+.side-status{font-size:10px}
+@media(max-width:1200px) and (min-width:761px){
+ .sidebar{width:188px}.main{margin-left:188px}
+ .preferences-layout{grid-template-columns:minmax(0,1fr) 220px}
+ .chat-layout{grid-template-columns:minmax(220px,.9fr) minmax(0,1.25fr)}
+ .chat-info-panel{display:none}
+ .orders-workspace,.services-workspace{grid-template-columns:minmax(0,1fr) 240px}
+}
+@media(max-width:950px) and (min-width:761px){
+ .preferences-layout{grid-template-columns:1fr}
+ .preferences-aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .preferences-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .sidebar{width:100%!important;margin:0!important}
+ .main{margin:0!important}
+ .content{padding:138px 13px 28px!important}
+ .preferences-layout,.preferences-grid{grid-template-columns:minmax(0,1fr)!important}
+ #whatsapp-connections-grid{grid-template-columns:minmax(0,1fr)}
+ .chat-layout{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(min-width:761px) and (max-width:1050px){
+ .sidebar{width:68px;padding:15px 7px}
+ .main{margin-left:68px}
+}
