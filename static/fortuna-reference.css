@@ -566,3 +566,21 @@ tbody tr:hover{background:#F8FAFC!important}
 .overview-chart-foot strong{font-size:13px;color:#17191D}
 .overview-chart-empty{min-height:135px;display:grid;place-items:center;text-align:center;padding:16px;color:#777E89;font-size:11px}
 @media(max-width:760px){.overview-chart-bars{gap:6px;padding:0 3px}.overview-chart-track{width:min(24px,75%)}.overview-chart-col small{font-size:8px}}
+
+/* Unified, responsive in-app modal system */
+.fortuna-modal-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:20px;background:rgba(15,22,32,.42);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.fortuna-modal{width:min(560px,100%);max-height:min(88vh,820px);overflow:auto;background:#fff;border:1px solid #E8EBF0;border-radius:18px;box-shadow:0 24px 80px rgba(13,24,40,.2);padding:22px;color:#17191D}
+.fortuna-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px solid #E8EBF0}
+.fortuna-modal-kicker{font-size:9px;font-weight:750;letter-spacing:.14em;color:#777E89}
+.fortuna-modal-head h3{margin:5px 0 0;font-size:20px;line-height:1.25;font-weight:750;color:#17191D}
+.fortuna-modal-close{width:32px;height:32px;flex:0 0 32px;border:1px solid #E8EBF0;border-radius:9px;background:#fff;color:#555D68;font-size:21px;line-height:1}
+.fortuna-modal-description{font-size:12px;line-height:1.55;color:#68717E;margin:16px 0 0}
+.fortuna-modal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px;padding:17px 0}
+.fortuna-modal-field{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:650;color:#343B46}
+.fortuna-modal-field span i{color:#D94B4B;font-style:normal}
+.fortuna-modal-field .field{width:100%;min-height:39px;padding:9px 10px;border-radius:9px;font-size:12px}
+.fortuna-modal-error{padding:9px 11px;border-radius:8px;background:#FCEEEE;color:#B83C3C;font-size:11px}
+.fortuna-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:15px;border-top:1px solid #E8EBF0}
+.fortuna-modal-actions .btn{min-width:120px}
+.fortuna-modal-actions .btn.danger{background:#D94B4B!important;border-color:#D94B4B!important;color:#fff!important}
+@media(max-width:600px){.fortuna-modal-overlay{padding:10px;align-items:end}.fortuna-modal{max-height:88dvh;border-radius:18px 18px 12px 12px;padding:17px}.fortuna-modal-head h3{font-size:18px}.fortuna-modal-fields{grid-template-columns:minmax(0,1fr);gap:11px}.fortuna-modal-actions{position:sticky;bottom:-17px;background:#fff;padding:13px 0 0}.fortuna-modal-actions .btn{flex:1;min-width:0}}
