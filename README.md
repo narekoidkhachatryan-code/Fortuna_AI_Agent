@@ -48,3 +48,10 @@ A browser-chat CRM built with FastAPI and Gemini, with an optional WAHA WhatsApp
 - Configure `WAHA_SESSION` (default `test`), `WAHA_WEBHOOK_SECRET`, `WAHA_BASE_URL`, and `WAHA_API_KEY` in the CRM hosting environment. `WAHA_BASE_URL` must be an HTTPS address reachable from the hosted CRM (for a WAHA instance on a laptop, use a secure HTTPS tunnel; `localhost` will not work from Render).
 - Configure the WAHA session webhook to call `https://YOUR-CRM-DOMAIN/api/webhooks/waha`, subscribe to `message`, and send the `X-Fortuna-Webhook-Secret` custom header with the same `WAHA_WEBHOOK_SECRET` value.
 - Conversation history and webhook de-duplication are still in memory and reset on server restart/redeploy. Add persistent storage before production use.
+
+
+## Persistent conversations and CRM state
+
+- Set `DATABASE_URL` to a managed PostgreSQL connection string in the hosting environment. The app creates its state table automatically and restores conversation history, collected booking details, conversation metadata, and CRM resources on startup.
+- For local development without PostgreSQL, the app uses SQLite at `STATE_DB_PATH` (default: `data/fortuna_state.sqlite3`). On a hosted service, this SQLite file is durable only if the directory is mounted to a persistent disk.
+- Keep the same PostgreSQL database and `DATABASE_URL` across deployments. Do not point production at an ephemeral container filesystem.
