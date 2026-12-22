@@ -367,6 +367,80 @@ def extract_application_data(text: str, data: dict) -> dict:
 
 
 
+
+def extract_contextual_answer(text: str, data: dict, previous_question: str) -> dict:
+    """Interpret short replies using the assistant's immediately preceding question."""
+    answer = text.strip()
+    q = previous_question.lower().replace("ё", "е")
+    value = answer.lower().replace("ё", "е").strip(" .,!?:;")
+    number = re.fullmatch(r"(\d+(?:[,.]\d+)?)\s*(?:м2|м²|кв\.?\s*м)?", value)
+    if re.search(r"площад\w*|сколько\s*(?:квадрат|метр|м²)", q) and number:
+        area = float(number.group(1).replace(",", "."))
+        if 5 <= area <= 100000:
+            data["area_sqm"] = area
+    elif re.search(r"комнат", q) and re.fullmatch(r"\d+", value):
+        data["rooms"] = int(value)
+    elif re.search(r"сануз|ванн", q) and re.fullmatch(r"\d+", value):
+        data["bathrooms"] = int(value)
+    elif re.search(r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*", q):
+        if re.search(r"квартир|апартамент", value): data["property_type"] = "квартира"
+        elif re.search(r"дом|коттедж", value): data["property_type"] = "дом"
+        elif re.search(r"офис|коммерческ", value): data["property_type"] = "офис"
+    elif re.search(r"тип уборк|какая уборк|вид уборк", q):
+        if re.search(r"генерал", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
+        elif re.search(r"поддерж|регуляр|обыч", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "maintenance", "поддерживающая уборка"
+        elif re.search(r"после ремонт|после строитель|послеремонт", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "post_renovation", "уборка после ремонта"
+    elif re.search(r"адрес|где находится|по какому адресу", q) and len(answer) >= 3:
+        data["address"] = answer[:180].strip(" .,-")
+    elif re.search(r"дат|когда планиру|на какой день", q):
+        extract_application_data(answer, data)
+        month_date = re.search(r"\b(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\b", value)
+        if month_date:
+            months = {"января":1,"февраля":2,"марта":3,"апреля":4,"мая":5,"июня":6,"июля":7,"августа":8,"сентября":9,"октября":10,"ноября":11,"декабря":12}
+            year = datetime.now().year
+            try:
+                parsed = datetime(year, months[month_date.group(2)], int(month_date.group(1)))
+                if parsed.date() < datetime.now().date(): parsed = parsed.replace(year=year + 1)
+                data["preferred_date"] = parsed.strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+    elif re.search(r"врем|во сколько|к какому часу", q):
+        extract_application_data(answer, data)
+    elif re.search(r"телефон|номер для связи|whatsapp", q):
+        extract_application_data(answer, data)
+        if re.fullmatch(r"(?:да|этот номер|можно этот|подходит)", value):
+            data["use_whatsapp_phone"] = True
+    return data
+
+
+def guard_repeated_intake_question(reply: str, details: dict) -> str:
+    """Remove a question asking for a field already collected."""
+    fields = [
+        (r"площад\w*|сколько\s*(?:квадрат|метр|м²)", "area_sqm", "Подскажите площадь объекта в м²."),
+        (r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*", "property_type", "Какой это объект: квартира, дом или офис?"),
+        (r"тип уборк|какая уборк|вид уборк", "cleaning_type", "Какой тип уборки нужен: генеральная, поддерживающая или после ремонта?"),
+        (r"комнат", "rooms", "Сколько комнат в объекте?"),
+        (r"сануз|ванн", "bathrooms", "Сколько санузлов?"),
+        (r"адрес|где находится|по какому адресу", "address", "Уточните адрес объекта."),
+        (r"дат|когда планиру|на какой день", "preferred_date", "На какую дату планируете уборку?"),
+        (r"врем|во сколько|к какому часу", "preferred_time", "На какое время планируете уборку?"),
+        (r"телефон|номер для связи|whatsapp", "customer_phone", "Оставьте контактный номер или подтвердите номер WhatsApp."),
+    ]
+    normalized = reply.lower().replace("ё", "е")
+    repeated = next((field for pattern, field, _ in fields if re.search(pattern, normalized) and details.get(field) not in (None, "", [])), None)
+    if not repeated:
+        return reply
+    parts = re.split(r"(?<=[.!?])\s+", reply.strip())
+    kept = [part for part in parts if not any(field == repeated and re.search(pattern, part.lower().replace("ё", "е")) for pattern, field, _ in fields)]
+    cleaned = " ".join(kept).strip()
+    next_question = next((question for _, field, question in fields if details.get(field) in (None, "", []) and field != repeated), None)
+    if next_question and not cleaned.endswith("?"):
+        cleaned = (cleaned + " " + next_question).strip()
+    return cleaned or next_question or "Спасибо, эту информацию уже записал. Продолжим оформление."
+
 def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None = None):
     """Create one CRM order after the customer confirms the completed summary."""
     order = next(
@@ -1079,9 +1153,11 @@ def chat(body: ChatRequest):
     affirmative_phone_consent = bool(re.fullmatch(r"\s*(?:да|да,? можно|подходит|подойдёт|подойдет|этот номер|можно этот)\s*[.!]*\s*", body.message, re.I))
     if affirmative_phone_consent and re.search(r"(?:номер WhatsApp|этот номер).{0,100}(?:связ|подход|удоб)", previous_agent_text, re.I | re.S):
         details["use_whatsapp_phone"] = True
+    previous_agent_text = next((str(item.get("text", "")) for item in reversed(history) if item.get("role") == "assistant"), "")
     for previous in history:
         if previous.get("role") == "user":
             extract_application_data(previous.get("text", ""), details)
+    extract_contextual_answer(body.message, details, previous_agent_text)
     extract_application_data(body.message, details)
 
     # Do not restart the intake after a confirmed booking already exists.
@@ -1137,6 +1213,7 @@ def chat(body: ChatRequest):
         + pricing_context
         + "\nСОХРАНЁННЫЕ ДАННЫЕ ЗАЯВКИ (не спрашивай повторно заполненные поля):\n"
         + saved_details
+        + "\nЖЁСТКОЕ ПРАВИЛО ДИАЛОГА: сначала проверь сохранённые данные и историю. Если клиент уже ответил на вопрос, поле заполнено, даже если ответ короткий (например, «85», «3», «завтра»). Никогда не задавай этот вопрос повторно ни в этой, ни в другой формулировке. Не возвращайся к ранее закрытым пунктам. Задавай максимум один вопрос — только о следующем ещё неизвестном поле. Если клиент задал информационный вопрос, сначала ответь на него, не повторяя сбор данных.\n"
         + estimate_context
         + "\n\nИстория диалога:\n"
         + "\n".join(transcript)
@@ -1152,8 +1229,8 @@ def chat(body: ChatRequest):
         if not reply:
             reply = "Не получилось подготовить ответ. Повторите, пожалуйста, сообщение."
         elif history:
-            # Enforce the no-repeated-greeting rule even if the model ignores the prompt.
             reply = remove_repeated_greeting(reply)
+        reply = guard_repeated_intake_question(reply, details)
 
         history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
         history.append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
