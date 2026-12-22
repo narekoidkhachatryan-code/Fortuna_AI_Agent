@@ -1,2 +1,62 @@
 /* Fortuna reference settings and integrations */
 .integration-note{display:flex;gap:12px;padding:16px 18px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.integration-note-dot{width:9px;height:9px;flex:0 0 9px;margin-top:5px;border-radius:50%;background:#258b5a}.integration-note p{margin:4px 0 0;color:var(--muted);font-size:12px}.preferences-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px}.preferences-tabs span{white-space:nowrap;padding:9px 13px;border:1px solid var(--line);border-radius:20px;background:var(--panel);font-size:11px}.preferences-tabs span.active{background:#171719;color:#fff}.preferences-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.preferences-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.preference-card{padding:16px;min-width:0}.pref-field{display:grid;grid-template-columns:minmax(105px,.8fr) minmax(0,1.2fr);align-items:center;gap:10px;margin:10px 0;font-size:11px}.pref-field .field{width:100%;padding:9px 10px;font-size:11px}.pref-switch{display:flex;align-items:center;gap:9px;margin:13px 0;font-size:11px}.pref-switch input{accent-color:#258b5a;width:17px;height:17px}.pref-help{font-size:10px;line-height:1.5;margin-top:12px}.pref-status-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:11px}.preferences-aside{display:grid;gap:12px}.preferences-aside .card{padding:16px}.uptime-card{margin-top:14px;padding:13px;border-radius:11px;background:#edf8f2;color:#236b49;font-size:12px}.uptime-card p{margin:5px 0 0;font-size:11px}@media(max-width:950px){.preferences-layout{grid-template-columns:1fr}.preferences-aside{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.preferences-grid,.preferences-aside{grid-template-columns:1fr}.pref-field{grid-template-columns:1fr;gap:5px}.preferences-tabs{margin-right:-5px}.integration-note{padding:13px}}
+
+/* Mobile repair: keep the full workspace usable without a compressed desktop sidebar. */
+@media (max-width:760px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .sidebar{position:fixed!important;inset:64px 0 auto 0!important;width:100%!important;height:58px!important;max-height:58px;padding:0 8px!important;display:block!important;overflow:hidden!important;background:var(--panel)!important;border-right:0!important;border-bottom:1px solid var(--line)!important;z-index:25}
+  .sidebar .logo,.sidebar .side-bottom{display:none!important}
+  .sidebar .nav{height:58px;display:flex!important;align-items:stretch;gap:3px;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;white-space:nowrap}
+  .sidebar .nav::-webkit-scrollbar{display:none}
+  .sidebar .nav-label{display:none!important}
+  .sidebar .nav button{display:flex!important;flex:0 0 auto;width:auto!important;min-width:68px;max-width:none;min-height:58px;height:58px;flex-direction:column;justify-content:center;align-items:center;gap:2px;margin:0;padding:5px 9px!important;border-radius:0;background:transparent!important;color:var(--muted);font-size:10px;line-height:1.2;white-space:nowrap}
+  .sidebar .nav button span:not(.ico){display:block!important}
+  .sidebar .nav button .ico{display:grid!important;width:24px;height:23px;flex:0 0 23px;background:transparent!important;color:currentColor;font-size:17px}
+  .sidebar .nav button.active{color:var(--text)!important;box-shadow:inset 0 -3px var(--gold)!important;font-weight:750}
+  .sidebar .nav-count{display:none!important}
+  .main{width:100%!important;max-width:100%!important;margin:0!important;min-width:0}
+  .topbar{position:fixed!important;inset:0 0 auto 0!important;width:100%;height:64px!important;padding:0 12px!important;z-index:30;gap:8px}
+  .topbar-brand{display:none!important}
+  .topbar-search{display:flex!important;flex:1 1 auto;min-width:0;max-width:none;height:37px;padding:0 10px}
+  .topbar-search input{min-width:0;font-size:12px}
+  .topbar-right{flex:0 0 auto;gap:6px}
+  .topbar-right .live,.admin-avatar{display:none!important}
+  .content{width:100%!important;max-width:100%!important;margin:0!important;padding:138px 13px 30px!important;min-width:0}
+  .welcome{align-items:flex-start;flex-direction:column;gap:10px}
+  .welcome h2{font-size:24px;line-height:1.2}
+  .welcome p{font-size:12px}
+  .welcome>.btn,.welcome>div>.btn{width:auto;max-width:100%}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .grid-two,.preferences-layout{grid-template-columns:minmax(0,1fr)!important}
+  .preferences-grid{grid-template-columns:minmax(0,1fr)!important}
+  .preferences-aside{grid-template-columns:minmax(0,1fr)!important}
+  .preferences-tabs{max-width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+  .pref-field{grid-template-columns:minmax(0,1fr)!important;gap:5px}
+  .pref-field .field{min-height:42px}
+  .preference-card{padding:14px}
+  .chat-layout{display:flex!important;flex-direction:column;min-height:0}
+  .chat-list{max-height:40vh;min-height:190px}
+  .chat-detail{display:none;min-height:calc(100dvh - 160px);height:auto}
+  .chat-layout.chat-open .chat-list{display:none}
+  .chat-layout.chat-open .chat-detail{display:flex}
+  .chat-info-panel{display:block;max-height:none}
+  .orders-workspace,.services-workspace{grid-template-columns:minmax(0,1fr)!important}
+  .order-detail-panel,.service-edit-panel{position:static!important;max-height:none}
+  .orders-stats,.services-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wa-number-grid{grid-template-columns:minmax(0,1fr)}
+  .bottom-nav{display:none!important}
+}
+@media (max-width:420px){
+  .content{padding-left:10px!important;padding-right:10px!important}
+  .sidebar .nav button{min-width:63px;padding-left:7px!important;padding-right:7px!important}
+  .card,.preference-card{padding:12px}
+  .stat{padding:11px}
+  .stat-value{font-size:22px}
+  .service-grid{grid-template-columns:minmax(0,1fr)}
+  .pref-status-row{align-items:flex-start}
+  .chat-detail-head{padding:10px}
+  .chat-messages{padding:10px}
+  .reply{padding:9px}
+}
