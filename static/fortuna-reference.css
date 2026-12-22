@@ -584,3 +584,8 @@ tbody tr:hover{background:#F8FAFC!important}
 .fortuna-modal-actions .btn{min-width:120px}
 .fortuna-modal-actions .btn.danger{background:#D94B4B!important;border-color:#D94B4B!important;color:#fff!important}
 @media(max-width:600px){.fortuna-modal-overlay{padding:10px;align-items:end}.fortuna-modal{max-height:88dvh;border-radius:18px 18px 12px 12px;padding:17px}.fortuna-modal-head h3{font-size:18px}.fortuna-modal-fields{grid-template-columns:minmax(0,1fr);gap:11px}.fortuna-modal-actions{position:sticky;bottom:-17px;background:#fff;padding:13px 0 0}.fortuna-modal-actions .btn{flex:1;min-width:0}}
+
+.fortuna-toast-stack{position:fixed;right:20px;bottom:20px;z-index:1500;display:grid;gap:8px;width:min(360px,calc(100vw - 28px));pointer-events:none}
+.fortuna-toast{padding:12px 15px;border:1px solid #E8EBF0;border-radius:11px;background:#fff;color:#252B34;box-shadow:0 12px 34px rgba(13,24,40,.14);font-size:12px;line-height:1.45;opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease}
+.fortuna-toast.visible{opacity:1;transform:translateY(0)}
+@media(max-width:760px){.fortuna-toast-stack{right:12px;bottom:14px;width:calc(100vw - 24px)}}
