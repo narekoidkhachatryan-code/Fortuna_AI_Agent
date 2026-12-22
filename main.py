@@ -671,7 +671,7 @@ def customer_staff_messages(session_id: str):
 
 EVOLUTION_SLOTS = [
     {"slot": "owner", "name": "Владелец", "role": "Владелец", "env": "EVOLUTION_INSTANCE"},
-    {"slot": "manager1", "name": "Менеджер 1", "role": "Менеджер", "env": "EVOLUTION_MANAGER_1_INSTANCE"},
+    {"slot": "manager1", "name": "Айгерим", "role": "Менеджер", "env": "EVOLUTION_MANAGER_1_INSTANCE"},
     {"slot": "manager2", "name": "Менеджер 2", "role": "Менеджер", "env": "EVOLUTION_MANAGER_2_INSTANCE"},
     {"slot": "manager3", "name": "Менеджер 3", "role": "Менеджер", "env": "EVOLUTION_MANAGER_3_INSTANCE"},
     {"slot": "manager4", "name": "Менеджер 4", "role": "Менеджер", "env": "EVOLUTION_MANAGER_4_INSTANCE"},
@@ -840,6 +840,8 @@ def admin_evolution_connections(authorization: str | None = Header(default=None)
                              "phone": phone, "group": "Администрация" if slot == "owner" else "Менеджеры",
                              "status": "Активен", "source": "evolution_whatsapp", "whatsapp_instance": instance}
                     crm_resources["team"].append(staff)
+                if slot == "manager1":
+                    staff["name"] = "Айгерим"
                 staff["phone"] = phone or staff.get("phone", "")
                 staff["whatsapp_profile_name"] = profile_name or staff.get("whatsapp_profile_name", "")
                 staff["status"] = "Активен"
