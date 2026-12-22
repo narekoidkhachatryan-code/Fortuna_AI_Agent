@@ -393,3 +393,9 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-se
 .ai-chart-caption{display:flex;justify-content:space-between;gap:8px;padding:8px 3px;color:var(--muted);font-size:9px}
 .knowledge-content-input{font:inherit;font-size:11px;line-height:1.6}
 @media(max-width:760px){.topbar{height:60px;padding:0 12px}.topbar-search{width:calc(100% - 110px);max-width:none}.topbar-right{gap:5px}.admin-name,.admin-chevron{display:none}.topbar-notifications{width:27px}.topbar-right .admin-avatar{width:28px;height:28px}}
+
+.topbar-notifications{display:grid;place-items:center;flex:0 0 32px}
+.topbar-notifications b{display:inline-block}
+.ai-live-badge{font-size:10px;white-space:nowrap}
+.knowledge-cover-preview{display:block}
+.knowledge-cover-placeholder{display:grid}
