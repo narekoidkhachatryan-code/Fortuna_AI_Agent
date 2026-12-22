@@ -373,7 +373,13 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
     answer = text.strip()
     q = previous_question.lower().replace("ё", "е")
     value = answer.lower().replace("ё", "е").strip(" .,!?:;")
-    number = re.fullmatch(r"(\d+(?:[,.]\d+)?)\s*(?:м2|м²|кв\.?\s*м)?", value)
+    # Accept "50", "50 метров" or "50 м" as square metres only
+    # when the immediately preceding assistant message asked for the object's area.
+    number = re.fullmatch(
+        r"(\d+(?:[,.]\d+)?)\s*(?:м2|м²|м\s*\.?|кв\.?\s*м(?:етр(?:а|ов)?)?|квадратн\w*\s*метр\w*|метр(?:а|ов)?)?",
+        value,
+        re.I,
+    )
     if re.search(r"площад\w*|сколько\s*(?:квадрат|метр|м²)", q) and number:
         area = float(number.group(1).replace(",", "."))
         if 5 <= area <= 100000:
