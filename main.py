@@ -532,8 +532,9 @@ def public_pricing_for_ai(pricing: dict) -> dict:
         name = str(service.get("name", "")).lower()
         if "офисы, коммерческие и производственные" in name:
             service["description"] = (
-                "Тариф зависит от назначения помещения и состава работ. "
-                "Точную ставку по коммерческим объектам подтверждает руководитель."
+                "Генеральная уборка и уборка после строительства коммерческих помещений — от 950 ₸/м². "
+                "Точная стоимость зависит от площади, высоты потолков, состояния объекта и сложности загрязнений; "
+                "окончательную цену подтверждает руководитель."
             )
         elif "уборка квартир от 70 м²" in name:
             service["description"] = (
@@ -805,7 +806,10 @@ def admin_evolution_connections(authorization: str | None = Header(default=None)
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            profile = row.get("instance") if isinstance(row.get("instance"), dict) else row
+            nested_profile = row.get("instance") if isinstance(row.get("instance"), dict) else {}
+            # Evolution deployments differ: some return identity fields at the
+            # top level, others nest them under "instance". Preserve both.
+            profile = {**row, **nested_profile}
             instance_name = profile.get("instanceName") or profile.get("name")
             if instance_name:
                 profiles[str(instance_name)] = profile
@@ -822,7 +826,13 @@ def admin_evolution_connections(authorization: str | None = Header(default=None)
             phone = str(raw_phone).split("@", 1)[0].split(":", 1)[0].strip()
             if phone and not phone.startswith("+"):
                 phone = "+" + phone
-            profile_name = str(profile.get("profileName") or "").strip()
+            profile_name = str(
+                profile.get("profileName")
+                or profile.get("pushName")
+                or profile.get("displayName")
+                or profile.get("verifiedName")
+                or ""
+            ).strip()
             if connected:
                 staff = next((x for x in crm_resources["team"] if x.get("whatsapp_instance") == instance), None)
                 if staff is None:
