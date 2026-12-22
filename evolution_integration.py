@@ -105,22 +105,30 @@ def receive_evolution_event(event: dict, secret: str | None = Query(default=None
             return {"ok": True, "ai_paused": True}
         _pending_replies[dedupe_key] = (instance, chat_id, reply_text)
 
+    # Register the order before telling the customer it has been accepted.
+    try:
+        from main import sync_whatsapp_order, session_meta, sessions
+        sender_name = data.get("pushName")
+        meta = session_meta.setdefault(session_id, {})
+        meta.update({"whatsapp_instance": instance, "whatsapp_chat_id": chat_id, "whatsapp_slot": instance})
+        if sender_name:
+            meta["customer_name"] = str(sender_name)[:120]
+        order = sync_whatsapp_order(session_id, chat_id, str(sender_name)[:120] if sender_name else None)
+        if order is not None:
+            reply_text = "Спасибо! Ваша заявка принята и зарегистрирована как новая. Менеджер свяжется с вами для подтверждения деталей."
+            history = sessions.get(session_id, [])
+            if history and history[-1].get("role") == "assistant":
+                history[-1]["text"] = reply_text
+        _pending_replies[dedupe_key] = (instance, chat_id, reply_text)
+    except Exception as exc:
+        print("WHATSAPP ORDER SYNC ERROR:", repr(exc))
+
     try:
         _send_evolution_text(chat_id, reply_text, instance=instance)
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     _pending_replies.pop(dedupe_key, None)
-    try:
-        from main import sync_whatsapp_order, session_meta
-        sender_name = data.get("pushName")
-        meta = session_meta.setdefault(session_id, {})
-        meta.update({"whatsapp_instance": instance, "whatsapp_chat_id": chat_id, "whatsapp_slot": instance})
-        if sender_name:
-            meta["customer_name"] = str(sender_name)[:120]
-        sync_whatsapp_order(session_id, chat_id, str(sender_name)[:120] if sender_name else None)
-    except Exception as exc:
-        print("WHATSAPP ORDER SYNC ERROR:", repr(exc))
     _completed_message_ids.add(dedupe_key)
     if len(_completed_message_ids) > 5000:
         _completed_message_ids.clear()
