@@ -619,3 +619,18 @@ select:focus,.field:focus{background-color:#fff!important;color:#17191D!importan
  .nav{padding-right:8px!important;scroll-padding-inline:8px}
  .nav button{flex:0 0 auto!important;max-width:none!important}
 }
+
+
+/* Navigation alignment and active-section visibility */
+.nav{min-width:0}
+.nav button{box-sizing:border-box;display:flex;align-items:center;gap:10px;min-width:0;line-height:1.25}
+.nav button>span:not(.ico){min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal}
+.nav button .ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;line-height:1}
+@media(max-width:760px){
+ .sidebar .nav{width:100%;min-width:0;display:flex!important;align-items:stretch!important;gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;overscroll-behavior-x:contain;scroll-padding-inline:12px}
+ .sidebar .nav button{flex:0 0 auto!important;display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:auto!important;min-width:max-content!important;max-width:none!important;height:42px!important;min-height:42px!important;padding:0 12px!important;margin:0!important;border-radius:9px!important;white-space:nowrap!important;line-height:1.2!important}
+ .sidebar .nav button>span:not(.ico){display:inline!important;white-space:nowrap!important;overflow:visible!important}
+ .sidebar .nav button .ico{display:inline-flex!important;width:17px!important;height:17px!important;flex:0 0 17px!important;font-size:16px!important}
+ .sidebar .nav button.active{background:#142B50!important;color:#fff!important;box-shadow:none!important}
+ .sidebar .nav button.active .nav-count{background:rgba(255,255,255,.18)!important;color:#fff!important}
+}
