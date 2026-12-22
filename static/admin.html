@@ -519,6 +519,15 @@ td{font-size:12px;padding:12px 8px}
 @media(max-width:850px){.services-workspace{grid-template-columns:1fr}.service-edit-panel{position:static;max-height:none}.services-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.services-welcome{align-items:flex-start;flex-direction:column;gap:10px}.services-welcome>.btn{width:100%}.services-search-row{flex-direction:column}.services-stats{gap:7px}.services-stat{padding:10px}}
 
+/* Desktop sidebar: keep every navigation item reachable, including Integrations. */
+.sidebar{overflow:hidden}
+.sidebar>.nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.sidebar>.nav::-webkit-scrollbar{width:5px}
+.sidebar>.nav::-webkit-scrollbar-thumb{background:#c9cbd1;border-radius:8px}
+@media(min-width:761px){
+  .sidebar>.nav button{flex-shrink:0}
+  .sidebar>.nav button[data-view="integrations"]{display:flex!important;visibility:visible!important;opacity:1!important}
+}
 /* Reference visual system — neutral white / graphite */
 :root{--bg:#f4f4f6;--panel:#fff;--panel2:#fafafd;--line:#e7e7eb;--text:#171719;--muted:#777980;--gold:#171719;--gold2:#171719;--green:#258b5a;--red:#c95c66;--blue:#4c79bd;--shadow:0 2px 12px rgba(18,20,28,.035)}
 :root[data-theme="dark"]{--bg:#111216;--panel:#1b1c22;--panel2:#22232a;--line:#303139;--text:#f3f3f5;--muted:#a0a1aa;--gold:#f3f3f5;--gold2:#fff;--green:#63c58a;--red:#ee8790;--blue:#8eb7f1}
