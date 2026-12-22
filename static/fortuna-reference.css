@@ -589,3 +589,33 @@ tbody tr:hover{background:#F8FAFC!important}
 .fortuna-toast{padding:12px 15px;border:1px solid #E8EBF0;border-radius:11px;background:#fff;color:#252B34;box-shadow:0 12px 34px rgba(13,24,40,.14);font-size:12px;line-height:1.45;opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease}
 .fortuna-toast.visible{opacity:1;transform:translateY(0)}
 @media(max-width:760px){.fortuna-toast-stack{right:12px;bottom:14px;width:calc(100vw - 24px)}}
+
+/* Hotfix: keep all opened menus and native controls readable in the required light theme */
+:root,:root[data-theme="dark"]{color-scheme:light!important}
+html,body{color-scheme:light!important}
+select,select.field,.field select,.fortuna-modal select,.fortuna-modal input,.fortuna-modal textarea{background-color:#fff!important;color:#17191D!important;opacity:1!important}
+select option,select optgroup{background:#fff!important;color:#17191D!important}
+select:focus,.field:focus{background-color:#fff!important;color:#17191D!important;outline-color:#AAB9CC}
+.fortuna-modal-overlay{overflow-y:auto!important;overscroll-behavior:contain}
+.fortuna-modal{box-sizing:border-box!important;overflow-x:hidden!important;color:#17191D!important}
+.fortuna-modal *{box-sizing:border-box}
+.fortuna-modal-head,.fortuna-modal-head h3,.fortuna-modal-field,.fortuna-modal-field span,.fortuna-modal-description{color:#17191D!important}
+.fortuna-modal-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.fortuna-modal-field{min-width:0!important;overflow:visible!important;line-height:1.45!important}
+.fortuna-modal-field span{display:block!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.fortuna-modal-field .field{display:block!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;white-space:normal!important;text-overflow:clip!important}
+.fortuna-modal-actions{flex-wrap:wrap!important}
+.fortuna-modal-actions .btn{white-space:normal!important;min-width:0!important;max-width:100%!important}
+.nav button.active{background:#142B50!important;color:#fff!important}
+.nav button.active .nav-count{background:rgba(255,255,255,.18)!important;color:#fff!important}
+.nav button:focus-visible{outline:2px solid #7D9BBC!important;outline-offset:2px!important}
+@media(max-width:600px){
+ .fortuna-modal-overlay{align-items:center!important;padding:12px!important}
+ .fortuna-modal{width:100%!important;max-height:calc(100dvh - 24px)!important;padding:16px!important}
+ .fortuna-modal-fields{grid-template-columns:minmax(0,1fr)!important}
+ .fortuna-modal-field .field{width:100%!important}
+ .fortuna-modal-actions{position:static!important}
+ .fortuna-modal-actions .btn{flex:1 1 120px!important}
+ .nav{padding-right:8px!important;scroll-padding-inline:8px}
+ .nav button{flex:0 0 auto!important;max-width:none!important}
+}
