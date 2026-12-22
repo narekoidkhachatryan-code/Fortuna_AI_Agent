@@ -643,7 +643,7 @@ def admin_save_knowledge(body: KnowledgeUpdate, authorization: str | None = Head
         })
     categories = list(dict.fromkeys(str(x).strip()[:80] for x in body.categories if str(x).strip()))[:100]
     data = {"articles": clean_articles, "categories": categories}
-    KNOWLEDGE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    KNOWLEDGE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"ok": True, **data}
 
 @app.get("/api/admin/pricing")
@@ -1018,6 +1018,7 @@ def admin_simulate_customer(session_id: str, body: StaffReply, authorization: st
                 transcript.append(f"{role}: {item.get('text', '')}")
             prompt = (
                 SYSTEM_PROMPT
+                + knowledge_context()
                 + catalog_context
                 + pricing_context
                 + "\nСОХРАНЁННЫЕ ДАННЫЕ ЗАЯВКИ:\n"
@@ -1107,6 +1108,7 @@ def chat(body: ChatRequest):
 
     prompt = (
         SYSTEM_PROMPT
+        + knowledge_context()
         + pricing_context
         + "\nСОХРАНЁННЫЕ ДАННЫЕ ЗАЯВКИ (не спрашивай повторно заполненные поля):\n"
         + saved_details
