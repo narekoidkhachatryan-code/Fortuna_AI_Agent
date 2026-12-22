@@ -60,3 +60,24 @@
   .chat-messages{padding:10px}
   .reply{padding:9px}
 }
+
+/* Desktop/tablet layout guardrails: prevent the three-column CRM workspace from exceeding its content width. */
+@media (max-width:1200px) and (min-width:761px){
+  .chat-layout{grid-template-columns:minmax(220px,290px) minmax(0,1fr)!important;gap:10px!important}
+  .chat-info-panel{display:none!important}
+  .chat-list,.chat-detail{min-width:0;max-width:100%}
+  .chat-detail{overflow:hidden}
+  .chat-detail-head,.chat-head-actions{min-width:0}
+  .chat-person-copy{min-width:0}
+  .chat-person-copy strong{white-space:normal;overflow-wrap:anywhere}
+}
+@media (max-width:900px) and (min-width:761px){
+  .content{padding-left:15px!important;padding-right:15px!important}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .grid-two{grid-template-columns:minmax(0,1fr)!important}
+  .orders-workspace,.services-workspace{grid-template-columns:minmax(0,1fr)!important}
+  .order-detail-panel,.service-edit-panel{position:static!important;max-height:none}
+}
+@media (min-width:1201px){
+  .chat-layout{grid-template-columns:minmax(240px,320px) minmax(0,1fr) 230px}
+}
