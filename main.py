@@ -367,11 +367,17 @@ def extract_application_data(text: str, data: dict) -> dict:
 
 
 def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None = None):
-    """Create/update a CRM order only after explicit confirmation of a complete booking."""
+    """Create one CRM order after the customer confirms the completed summary."""
+    order = next(
+        (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
+        None,
+    )
+    if order is not None:
+        return order
+
     history = sessions.get(session_id, [])
     customer_messages = [item for item in history if item.get("role") == "user"]
     last_customer_text = str(customer_messages[-1].get("text", "")).strip() if customer_messages else ""
-    # Find the agent message immediately before the customer's latest reply.
     last_customer_index = max(
         (i for i, item in enumerate(history) if item.get("role") == "user"),
         default=-1,
@@ -381,39 +387,38 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
          if history[i].get("role") == "assistant"),
         "",
     )
-    # Only the customer's latest reply to the summary can confirm the order.
-    # A positive reply counts only when the immediately preceding agent message
-    # asked the customer to confirm the completed order summary.
-    asked_to_confirm = re.search(
-        r"(подтвердите.{0,50}(заказ|заявк|данн)|всё\s+верно\?|все\s+верно\?|"
-        r"подтвердите,?\s+пожалуйста|подтверждаете\??)",
-        previous_agent_text,
+    asked_to_confirm = bool(re.search(
+        r"(?:все\s+верно|подтвердите|подтверждаете|верно\s+ли|проверьте.{0,40}(?:данн|заказ|заявк))",
+        previous_agent_text.replace("ё", "е"),
         re.I | re.S,
-    )
-    affirmative = re.search(
-        r"^(?:да\b.*|верно\b.*|правильно\b.*|"
-        r"подтверждаю\b.*|подтверждаю\s+заказ.*|"
-        r"оформляйте\b.*|оформляйте\s+заказ.*|"
-        r"я\s+беру\b.*|да[,! ]+я\s+беру\b.*|"
-        r"да[,! ]+(?:всё|все)\s+верно\b.*|"
-        r"(?:всё|все)\s+верно[,! ]*(?:оформляйте)?\b.*|"
-        r"(?:всё|все)[,! ]+оформляемся\b.*|"
-        r"давайте\s+оформ(?:им|ляйте|ляться)\b.*|"
-        r"я\s+согласен\b.*|"
-        r"согласен[,! ]+оформляйте\b.*)$",
-        last_customer_text,
+    ))
+    affirmative = bool(re.fullmatch(
+        r"\s*(?:да|верно|правильно|все\s+верно|все\s+правильно|"
+        r"подтверждаю|подтверждаю\s+(?:заказ|заявку)|"
+        r"оформляйте|оформляйте\s+(?:заказ|заявку)|"
+        r"согласен|согласна|все\s+хорошо|все\s+ок|ок|okay|yes)"
+        r"(?:[,.! ]+(?:спасибо|пожалуйста))?\s*",
+        last_customer_text.replace("ё", "е"),
         re.I,
-    )
+    ))
     if not (asked_to_confirm and affirmative):
         return None
 
     details = session_data.get(session_id, {})
-    whatsapp_phone = chat_id.removesuffix("@s.whatsapp.net")
+    whatsapp_phone = chat_id.removesuffix("@s.whatsapp.net").split("@", 1)[0]
     if details.get("use_whatsapp_phone") and not details.get("customer_phone"):
-        details["customer_phone"] = whatsapp_phone
-    name = customer_name or details.get("customer_name") or session_meta.get(session_id, {}).get("customer_name")
-    if str(name or "").strip().lower() in {"", "клиент", "неизвестно", "unknown"}:
-        name = None
+        digits = re.sub(r"\D", "", whatsapp_phone)
+        details["customer_phone"] = "+" + digits if digits else whatsapp_phone
+
+    name = (
+        customer_name
+        or details.get("customer_name")
+        or session_meta.get(session_id, {}).get("customer_name")
+        or "Клиент"
+    )
+    if str(name).strip().lower() in {"", "неизвестно", "unknown"}:
+        name = "Клиент"
+
     required = {
         "тип объекта": details.get("property_type"),
         "тип уборки": details.get("cleaning_type_label") or details.get("cleaning_type"),
@@ -421,7 +426,6 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "адрес": details.get("address"),
         "дата": details.get("preferred_date"),
         "время": details.get("preferred_time"),
-        "имя клиента": name,
         "контактный номер телефона": details.get("customer_phone"),
     }
     missing = [label for label, value in required.items() if value in (None, "", [])]
@@ -430,37 +434,28 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         return None
 
     date_time = f"{details['preferred_date']} {details['preferred_time']}".strip()
-    estimate = None
-    order = next(
-        (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
-        None,
-    )
-    if order is None:
-        order = {
-            "id": f"wa-{uuid.uuid4()}",
-            "status": "Подтверждена",
-            "created_at": now_iso(),
-            "source": "WhatsApp",
-            "whatsapp_session_id": session_id,
-        }
-        crm_resources["orders"].insert(0, order)
-
-    order.update({
+    order = {
+        "id": f"wa-{uuid.uuid4()}",
+        "status": "Новая",
+        "created_at": now_iso(),
+        "source": "WhatsApp",
+        "whatsapp_session_id": session_id,
         "client": name,
         "phone": details["customer_phone"],
         "address": details["address"],
         "cleaning": details.get("cleaning_type_label") or details.get("cleaning_type"),
         "area": details["area_sqm"],
         "date": date_time,
-        "price": estimate.get("total") if estimate else None,
+        "price": None,
         "property_type": details.get("property_type", ""),
         "rooms": details.get("rooms", ""),
         "bathrooms": details.get("bathrooms", ""),
         "extras": details.get("extras", []),
-        "notes": "Заказ подтверждён клиентом в WhatsApp.",
-        "next_action": "Назначить бригаду и согласовать выполнение.",
+        "notes": "Новая заявка. Клиент подтвердил данные в WhatsApp.",
+        "next_action": "Связаться с клиентом и подтвердить выполнение.",
         "updated_at": now_iso(),
-    })
+    }
+    crm_resources["orders"].insert(0, order)
     return order
 
 def calculate_demo_estimate(data: dict, pricing: dict):
@@ -1087,6 +1082,20 @@ def chat(body: ChatRequest):
         if previous.get("role") == "user":
             extract_application_data(previous.get("text", ""), details)
     extract_application_data(body.message, details)
+
+    # Do not restart the intake after a confirmed booking already exists.
+    existing_order = next(
+        (item for item in crm_resources["orders"] if item.get("whatsapp_session_id") == session_id),
+        None,
+    )
+    if existing_order is not None:
+        history.append({"role": "user", "source": "customer", "text": body.message, "created_at": now_iso()})
+        reply = "Ваша заявка уже принята и отображается в системе как новая. Если нужно изменить детали, напишите, что именно исправить."
+        history.append({"role": "assistant", "source": "agent", "text": reply, "created_at": now_iso()})
+        sessions[session_id] = history[-24:]
+        meta["updated_at"] = now_iso()
+        update_lead_analysis(session_id)
+        return ChatResponse(reply=reply, session_id=session_id)
     
 
     if meta.get("ai_paused"):
