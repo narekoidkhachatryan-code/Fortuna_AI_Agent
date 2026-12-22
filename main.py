@@ -3,6 +3,8 @@ import os
 import re
 import uuid
 import secrets
+import sqlite3
+import threading
 import hmac
 import hashlib
 from datetime import datetime, timezone, timedelta
@@ -40,6 +42,128 @@ session_meta: Dict[str, dict] = {}
 
 # Demo CRM resources. Replace in-memory stores with PostgreSQL before production.
 crm_resources = {"clients": [], "orders": [], "team": [], "whatsapp_numbers": []}
+
+# Durable conversation/CRM state. Set DATABASE_URL to a managed PostgreSQL database
+# in production. SQLite is a local fallback; its file must live on a persistent disk.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+STATE_DB_PATH = os.getenv("STATE_DB_PATH", str(BASE_DIR / "data" / "fortuna_state.sqlite3"))
+_state_lock = threading.RLock()
+
+
+def _postgres_connection():
+    import psycopg
+    from psycopg.rows import dict_row
+    dsn = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    return psycopg.connect(dsn, row_factory=dict_row)
+
+
+def _state_snapshot() -> dict:
+    return {
+        "sessions": sessions,
+        "session_data": session_data,
+        "session_meta": session_meta,
+        "crm_resources": crm_resources,
+    }
+
+
+def _load_persistent_state():
+    global sessions, session_data, session_meta, crm_resources
+    with _state_lock:
+        if DATABASE_URL:
+            with _postgres_connection() as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS fortuna_app_state (
+                        id INTEGER PRIMARY KEY,
+                        payload JSONB NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                row = conn.execute("SELECT payload FROM fortuna_app_state WHERE id = 1").fetchone()
+                if row:
+                    payload = row["payload"]
+                else:
+                    payload = None
+        else:
+            Path(STATE_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+            with sqlite3.connect(STATE_DB_PATH) as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS fortuna_app_state (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        payload TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                """)
+                row = conn.execute("SELECT payload FROM fortuna_app_state WHERE id = 1").fetchone()
+                payload = json.loads(row[0]) if row else None
+
+        if not isinstance(payload, dict):
+            return
+        sessions = payload.get("sessions", {}) if isinstance(payload.get("sessions"), dict) else {}
+        session_data = payload.get("session_data", {}) if isinstance(payload.get("session_data"), dict) else {}
+        session_meta = payload.get("session_meta", {}) if isinstance(payload.get("session_meta"), dict) else {}
+        stored_crm = payload.get("crm_resources")
+        if isinstance(stored_crm, dict):
+            for key in crm_resources:
+                if isinstance(stored_crm.get(key), list):
+                    crm_resources[key] = stored_crm[key]
+        print(f"PERSISTENT STATE RESTORED: {len(sessions)} conversations")
+
+
+def _save_persistent_state():
+    snapshot = json.dumps(_state_snapshot(), ensure_ascii=False, separators=(",", ":"))
+    with _state_lock:
+        if DATABASE_URL:
+            with _postgres_connection() as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS fortuna_app_state (
+                        id INTEGER PRIMARY KEY,
+                        payload JSONB NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO fortuna_app_state (id, payload, updated_at)
+                    VALUES (1, %s::jsonb, NOW())
+                    ON CONFLICT (id) DO UPDATE
+                    SET payload = EXCLUDED.payload, updated_at = NOW()
+                """, (snapshot,))
+        else:
+            Path(STATE_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+            with sqlite3.connect(STATE_DB_PATH) as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS fortuna_app_state (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        payload TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO fortuna_app_state (id, payload, updated_at)
+                    VALUES (1, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                    payload=excluded.payload, updated_at=excluded.updated_at
+                """, (snapshot, now_iso()))
+
+
+@app.on_event("startup")
+def restore_persistent_state():
+    try:
+        _load_persistent_state()
+    except Exception as exc:
+        # Fail loudly: silently starting with empty memory could overwrite real CRM data.
+        print("PERSISTENT STATE RESTORE FAILED:", repr(exc))
+        raise
+
+
+@app.middleware("http")
+async def persist_state_after_request(request, call_next):
+    response = await call_next(request)
+    try:
+        _save_persistent_state()
+    except Exception as exc:
+        print("PERSISTENT STATE SAVE FAILED:", repr(exc))
+        raise
+    return response
 
 SYSTEM_PROMPT = """
 Ты консультант клиентского отдела клининговой компании FORTUNA PERSONAL в Астане. Используй только подтверждённые сведения из блока «БАЗА ЗНАНИЙ FORTUNA PERSONAL» и историю диалога.
