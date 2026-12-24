@@ -132,7 +132,7 @@ def receive_evolution_event(event: dict, secret: str | None = Query(default=None
             }
             if missing:
                 reply_text = "Чтобы зарегистрировать заказ в CRM, уточните, пожалуйста, " + labels.get(missing[0], missing[0]) + "."
-            elif re.search(r"(?:все\\s+(?:верно|правильно)|подтверждаю|верно|правильно)", message_text.lower().replace("ё", "е")):
+            elif re.search(r"(?:все\s+(?:верно|правильно)|подтверждаю|верно|правильно)", message_text.lower().replace("ё", "е")):
                 reply_text = "Не удалось подтвердить регистрацию заявки. Пожалуйста, напишите, что именно нужно оформить, и я продолжу."
         if history and history[-1].get("role") == "assistant":
             history[-1]["text"] = reply_text
