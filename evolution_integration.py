@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -114,11 +115,27 @@ def receive_evolution_event(event: dict, secret: str | None = Query(default=None
         if sender_name:
             meta["customer_name"] = str(sender_name)[:120]
         order = sync_whatsapp_order(session_id, chat_id, str(sender_name)[:120] if sender_name else None)
+        history = sessions.get(session_id, [])
         if order is not None:
-            reply_text = "Спасибо! Ваша заявка принята и зарегистрирована как новая. Менеджер свяжется с вами для подтверждения деталей."
-            history = sessions.get(session_id, [])
-            if history and history[-1].get("role") == "assistant":
-                history[-1]["text"] = reply_text
+            reply_text = "Спасибо! Ваша заявка принята и зарегистрирована в CRM как новая. Менеджер свяжется с вами для подтверждения деталей."
+        else:
+            meta = session_meta.setdefault(session_id, {})
+            missing = meta.get("order_missing_fields") or []
+            labels = {
+                "тип объекта": "тип объекта (квартира, дом, офис и т. п.)",
+                "тип уборки": "тип уборки",
+                "площадь": "площадь в м²",
+                "адрес": "полный адрес объекта",
+                "дата": "желаемую дату",
+                "время": "удобное время",
+                "контактный номер телефона": "контактный номер телефона или подтверждение номера WhatsApp",
+            }
+            if missing:
+                reply_text = "Чтобы зарегистрировать заказ в CRM, уточните, пожалуйста, " + labels.get(missing[0], missing[0]) + "."
+            elif re.search(r"(?:все\\s+(?:верно|правильно)|подтверждаю|верно|правильно)", message_text.lower().replace("ё", "е")):
+                reply_text = "Не удалось подтвердить регистрацию заявки. Пожалуйста, напишите, что именно нужно оформить, и я продолжу."
+        if history and history[-1].get("role") == "assistant":
+            history[-1]["text"] = reply_text
         _pending_replies[dedupe_key] = (instance, chat_id, reply_text)
     except Exception as exc:
         print("WHATSAPP ORDER SYNC ERROR:", repr(exc))
