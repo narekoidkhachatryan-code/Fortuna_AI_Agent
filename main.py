@@ -394,9 +394,15 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["property_type"] = "квартира"
     elif re.search(r"\b(дом|дома|доме|коттедж\w*)\b", value):
         data["property_type"] = "дом"
-    elif re.search(r"\b(офис\w*|коммерческ\w*\s+помещени\w*)\b", value):
+    elif re.search(r"\\b(бизнес[- ]?центр\\w*|бц)\\b", value):
+        data["property_type"] = "бизнес-центр"
+    elif re.search(r"\\b(завод\\w*|производств\\w*)\\b", value):
+        data["property_type"] = "завод/производство"
+    elif re.search(r"\\b(коммерческ\\w*\\s+помещени\\w*)\\b", value):
+        data["property_type"] = "коммерческое помещение"
+    elif re.search(r"\\b(офис\\w*)\\b", value):
         data["property_type"] = "офис"
-    elif re.search(r"\b(жк|жил\w*\s+комплекс|подъезд\w*|паркинг\w*)\b", value):
+    elif re.search(r"\\b(жк|жил\\w*\\s+комплекс|подъезд\\w*|паркинг\\w*)\\b", value):
         data["property_type"] = "жилой комплекс / общие зоны"
 
     area_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:м2|м²|кв\.?\s*м(?:етр(?:а|ов)?)?|квадратн\w*\s+метр\w*)", value, re.I)
@@ -415,7 +421,7 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["cleaning_type"] = "post_renovation"
         data["cleaning_type_label"] = "уборка после ремонта"
     elif re.search(r"\b(влажн\w*|мойк\w*)\s+уборк\w*", value):
-        data["cleaning_type"] = "maintenance"
+        data["cleaning_type"] = "wet"
         data["cleaning_type_label"] = "влажная уборка"
 
     rooms = re.search(r"(\d+)\s*[- ]?\s*(?:комнат\w*|комн\.?)", value)
@@ -522,6 +528,8 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
     elif re.search(r"тип уборк|какая уборк|вид уборк", q):
         if re.search(r"генерал", value):
             data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
+        elif re.search(r"влажн|мойк", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
         elif re.search(r"влажн|мойк", value):
             data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
         elif re.search(r"поддерж|регуляр|обыч", value):
