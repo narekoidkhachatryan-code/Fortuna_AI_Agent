@@ -404,6 +404,8 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["property_type"] = "офис"
     elif re.search(r"\b(жк|жил\w*\s+комплекс|подъезд\w*|паркинг\w*)\b", value):
         data["property_type"] = "жилой комплекс / общие зоны"
+    elif re.search(r"\b(мойк\w*\s+фасад\w*|мыть\w*\s+фасад\w*|фасад\w*|витраж\w*)", value):
+        data["property_type"] = "коммерческое помещение"
     elif re.search(r"\b(коммерческ\w*\s+помещени\w*|для бизнеса|бизнес)\b", value):
         data["property_type"] = "коммерческое помещение"
 
@@ -416,7 +418,10 @@ def extract_application_data(text: str, data: dict) -> dict:
     if re.search(r"\b(уборк\w*\s+офис\w*|офисн\w*\s+уборк\w*)", value):
         data["cleaning_type"] = "office_cleaning"
         data["cleaning_type_label"] = "уборка офисов"
-    elif re.search(r"\b(обслужив\w*\s+жк|жк\s+обслужив\w*)", value):
+    elif re.search(r"\b(бизнес[- ]?центр\w*|бц)\b", value) and re.search(r"уборк|клининг|обслужив", value):
+        data["cleaning_type"] = "business_center_cleaning"
+        data["cleaning_type_label"] = "уборка бизнес-центров"
+    elif re.search(r"\b(обслужив\w*\s+жк|жк\s+обслужив\w*|уборк\w*\s+жк)\b", value):
         data["cleaning_type"] = "residential_complex_service"
         data["cleaning_type_label"] = "обслуживание ЖК"
     elif re.search(r"\b(завод\w*|производств\w*)\b", value) and re.search(r"уборк|клининг", value):
