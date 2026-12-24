@@ -179,8 +179,8 @@ SYSTEM_PROMPT = """
 - Не выдумывай цены, скидки, состав работ, адреса, свободные даты, время приезда, наличие сотрудников или подтверждение записи.
 - Все цены из базы указаны в тенге (KZT). Называй их как ориентировочные, если в базе сказано «от», «диапазон» или «после встречи».
 - Если цена зависит от состояния объекта, площади, высоты потолка или сложных загрязнений, сначала уточни нужную информацию. Для цемента, краски, плёнки, клея, затирки и иных сложных загрязнений предложи осмотр/встречу с руководителем.
-- Для бизнес-центров не называй окончательную цену дистанционно: по правилам компании расчёт только после встречи с заказчиком.
-- Если в базе есть разные тарифы для похожих коммерческих помещений (например, 450, 850 и от 500 ₸/м²), не выбирай наугад. Уточни тип помещения и состав работ либо предложи встречу.
+- Предварительный расчёт разрешён только по подтверждённым ставкам из rate_rules: площадь × ставка. Всегда обозначай сумму как предварительную; окончательную стоимость подтверждает менеджер.
+- Для коммерческих объектов генеральная уборка — от 450 ₸/м². Для послестроительной коммерческой уборки, влажной уборки и ЖК ставка не подтверждена: не рассчитывай цену и не подставляй тариф от другой категории.
 - Не складывай автоматически доплаты за высоту потолков. Если условия пересекаются или неясны, уточни у руководителя.
 - Для обычного заказа продолжай оформление самостоятельно: не предлагай встречу с руководителем вместо сбора данных и подтверждения заказа. Встречу/осмотр предлагай только для бизнес-центров, сложных загрязнений или случаев, где база знаний прямо требует осмотра.
 - Для подготовки заявки постепенно уточняй тип объекта, площадь, тип уборки и важные особенности. Не превращай разговор в анкету.
@@ -679,30 +679,36 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
     crm_resources["orders"].insert(0, order)
     return order
 
-def calculate_demo_estimate(data: dict, pricing: dict):
-    if not pricing.get("configured") or not pricing.get("demo_mode"):
+def calculate_estimate(data: dict, pricing: dict):
+    """Calculate only when an exact property/cleaning pair has an approved rate."""
+    try:
+        area = float(data.get("area_sqm") or 0)
+    except (TypeError, ValueError):
         return None
-    area = data.get("area_sqm")
-    cleaning_type = data.get("cleaning_type")
-    if not area or not cleaning_type or not data.get("property_type"):
+    if not (area > 0) or not pricing.get("configured"):
         return None
-    rate = pricing.get("cleaning_types", {}).get(cleaning_type)
-    if rate is None:
-        return None
-    multiplier = pricing.get("property_multipliers", {}).get(data.get("property_type", "квартира"), 1.0)
-    subtotal = area * float(rate) * float(multiplier)
-    total = max(subtotal, float(pricing.get("minimum_order_price", 0)))
-    extras_total = sum(float(pricing.get("extra_services", {}).get(x, 0)) for x in data.get("extras", []))
-    total += extras_total
-    return {
-        "currency": pricing.get("currency", "KZT"),
-        "total": round(total),
-        "area_sqm": area,
-        "rate_per_sqm": rate,
-        "cleaning_type_label": data.get("cleaning_type_label", cleaning_type),
-        "extras_total": round(extras_total),
-        "note": pricing.get("note", "Тестовый расчёт, не официальный тариф.")
-    }
+    property_type = str(data.get("property_type") or "").strip().lower()
+    cleaning_type = str(data.get("cleaning_type") or "").strip().lower()
+    for rule in pricing.get("rate_rules", []):
+        properties = [str(x).strip().lower() for x in rule.get("property_types", [])]
+        cleanings = [str(x).strip().lower() for x in rule.get("cleaning_types", [])]
+        if property_type in properties and cleaning_type in cleanings:
+            rate = float(rule["rate_per_sqm"])
+            total = round(area * rate)
+            return {"area_sqm": area, "rate_per_sqm": rate, "total": total,
+                    "currency": pricing.get("currency", "KZT"), "label": rule.get("label", "")}
+    return None
+
+
+def estimate_prompt_context(data: dict, pricing: dict) -> str:
+    estimate = calculate_estimate(data, pricing)
+    if estimate:
+        return ("\\nПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ ПО ПОДТВЕРЖДЁННОМУ ТАРИФУ: "
+                f"{estimate['area_sqm']:g} м² × {estimate['rate_per_sqm']:g} ₸/м² = "
+                f"{estimate['total']:,} ₸. Покажи клиенту эту сумму как предварительную; "
+                "окончательную стоимость подтверждает менеджер. Не добавляй неподтверждённые доплаты.\\n")
+    return ("\\nПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ НЕВОЗМОЖЕН: для указанного сочетания типа объекта и уборки "
+            "нет подтверждённого тарифа. Не называй сумму и не угадывай ставку; сообщи, что менеджер уточнит стоимость.\\n")
 
 
 def load_knowledge():
@@ -728,35 +734,12 @@ def load_pricing():
 
 
 def public_pricing_for_ai(pricing: dict) -> dict:
-    """Remove internal calculations and ambiguous tariff details from customer-facing AI context."""
+    """Remove internal-only notes while preserving the approved public pricing matrix."""
     public = json.loads(json.dumps(pricing, ensure_ascii=False))
     public.pop("internal_notes", None)
     knowledge = public.get("business_knowledge")
     if isinstance(knowledge, dict):
         knowledge.pop("apartment_calculation_example", None)
-        rules = knowledge.get("pricing_rules", [])
-        knowledge["pricing_rules"] = [
-            rule for rule in rules
-            if "приблизительный расчёт" not in str(rule).lower()
-            and "умнож" not in str(rule).lower()
-        ]
-        knowledge["pricing_rules"].append(
-            "Не рассчитывай итоговую стоимость умножением площади на ставку и не складывай доплаты автоматически. "
-            "Сообщай только опубликованные тарифы из поля price каталога. Итоговую стоимость подтверждает руководитель."
-        )
-    for service in public.get("services_catalog", []):
-        name = str(service.get("name", "")).lower()
-        if "офисы, коммерческие и производственные" in name:
-            service["description"] = (
-                "Генеральная уборка и уборка после строительства коммерческих помещений — от 950 ₸/м². "
-                "Точная стоимость зависит от площади, высоты потолков, состояния объекта и сложности загрязнений; "
-                "окончательную цену подтверждает руководитель."
-            )
-        elif "уборка квартир от 70 м²" in name:
-            service["description"] = (
-                "Послестроительная уборка квартир от 70 м². "
-                "Ставка зависит от состояния объекта; итоговую стоимость подтверждает руководитель."
-            )
     return public
 
 @app.get("/", response_class=HTMLResponse)
@@ -1239,10 +1222,7 @@ def admin_simulate_customer(session_id: str, body: StaffReply, authorization: st
                 "\nБАЗА ЗНАНИЙ FORTUNA PERSONAL (только публичные сведения и опубликованные тарифы):\n"
                 + json.dumps(pricing, ensure_ascii=False)
             )
-            estimate_context = (
-                "\nВАЖНО: не рассчитывай итоговую стоимость по площади, не умножай ставку на м² и не добавляй доплаты. "
-                "Просто сообщай опубликованный тариф из прайса. Окончательную стоимость подтверждает руководитель.\n"
-            )
+            estimate_context = estimate_prompt_context(details, load_pricing())
             transcript = []
             for item in sessions[session_id][:-1][-16:]:
                 role = "Клиент" if item.get("role") == "user" else "Ты"
@@ -1342,10 +1322,7 @@ def chat(body: ChatRequest):
         + json.dumps(pricing.get("services_catalog", []), ensure_ascii=False)
     )
     saved_details = json.dumps(details, ensure_ascii=False)
-    estimate_context = (
-        "\nВАЖНО: не рассчитывай итоговую стоимость по площади, не умножай ставку на м² и не добавляй доплаты. "
-        "Просто сообщай опубликованный тариф из прайса. Окончательную стоимость подтверждает руководитель.\n"
-    )
+    estimate_context = estimate_prompt_context(details, load_pricing())
 
     transcript = []
     for item in history[-16:]:
@@ -1363,7 +1340,7 @@ def chat(body: ChatRequest):
         + estimate_context
         + "\n\nИстория диалога:\n"
         + "\n".join(transcript)
-        + "\n\nОтветь на последнее сообщение клиента по существу. Не рассчитывай общую стоимость и не называй итоговую сумму. Не задавай вопросы о данных, которые уже есть в сохранённом блоке."
+        + "\n\nОтветь на последнее сообщение клиента по существу. Если доступен предварительный расчёт из контекста, сообщи его с пометкой «предварительно». Не задавай вопросы о данных, которые уже есть в сохранённом блоке."
     )
 
     try:
