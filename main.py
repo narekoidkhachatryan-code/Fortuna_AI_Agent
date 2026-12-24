@@ -530,8 +530,6 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
             data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
         elif re.search(r"влажн|мойк", value):
             data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
-        elif re.search(r"влажн|мойк", value):
-            data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
         elif re.search(r"поддерж|регуляр|обыч", value):
             data["cleaning_type"], data["cleaning_type_label"] = "maintenance", "поддерживающая уборка"
         elif re.search(r"после ремонт|после строитель|послеремонт", value):
