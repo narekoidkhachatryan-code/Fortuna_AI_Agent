@@ -180,7 +180,7 @@ SYSTEM_PROMPT = """
 - Все цены из базы указаны в тенге (KZT). Называй их как ориентировочные, если в базе сказано «от», «диапазон» или «после встречи».
 - Если цена зависит от состояния объекта, площади, высоты потолка или сложных загрязнений, сначала уточни нужную информацию. Для цемента, краски, плёнки, клея, затирки и иных сложных загрязнений предложи осмотр/встречу с руководителем.
 - Предварительный расчёт разрешён только по подтверждённым ставкам из rate_rules: площадь × ставка. Всегда обозначай сумму как предварительную; окончательную стоимость подтверждает менеджер.
-- Для коммерческих объектов генеральная уборка — от 450 ₸/м². Для послестроительной коммерческой уборки, влажной уборки и ЖК ставка не подтверждена: не рассчитывай цену и не подставляй тариф от другой категории.
+- Используй точное соответствие услуги и объекта из rate_rules. Не смешивай «После строительства» (650 ₸/м²) и «После ремонта» (950 ₸/м²) для бизнеса. Для коммерческих услуг с пометкой «от 100 м²» не рассчитывай сумму при площади меньше 100 м². Для услуг «по запросу» не придумывай цену.
 - Не складывай автоматически доплаты за высоту потолков. Если условия пересекаются или неясны, уточни у руководителя.
 - Для обычного заказа продолжай оформление самостоятельно: не предлагай встречу с руководителем вместо сбора данных и подтверждения заказа. Встречу/осмотр предлагай только для бизнес-центров, сложных загрязнений или случаев, где база знаний прямо требует осмотра.
 - Для подготовки заявки постепенно уточняй тип объекта, площадь, тип уборки и важные особенности. Не превращай разговор в анкету.
@@ -394,16 +394,18 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["property_type"] = "квартира"
     elif re.search(r"\b(дом|дома|доме|коттедж\w*)\b", value):
         data["property_type"] = "дом"
-    elif re.search(r"\\b(бизнес[- ]?центр\\w*|бц)\\b", value):
+    elif re.search(r"\b(бизнес[- ]?центр\w*|бц)\b", value):
         data["property_type"] = "бизнес-центр"
-    elif re.search(r"\\b(завод\\w*|производств\\w*)\\b", value):
+    elif re.search(r"\b(завод\w*|производств\w*)\b", value):
         data["property_type"] = "завод/производство"
-    elif re.search(r"\\b(коммерческ\\w*\\s+помещени\\w*)\\b", value):
-        data["property_type"] = "коммерческое помещение"
-    elif re.search(r"\\b(офис\\w*)\\b", value):
+    elif re.search(r"\b(торгов\w*\s+помещени\w*|магазин\w*|торгов\w*\s+центр\w*)\b", value):
+        data["property_type"] = "торговое помещение"
+    elif re.search(r"\b(офис\w*)\b", value):
         data["property_type"] = "офис"
-    elif re.search(r"\\b(жк|жил\\w*\\s+комплекс|подъезд\\w*|паркинг\\w*)\\b", value):
+    elif re.search(r"\b(жк|жил\w*\s+комплекс|подъезд\w*|паркинг\w*)\b", value):
         data["property_type"] = "жилой комплекс / общие зоны"
+    elif re.search(r"\b(коммерческ\w*\s+помещени\w*|для бизнеса|бизнес)\b", value):
+        data["property_type"] = "коммерческое помещение"
 
     area_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:м2|м²|кв\.?\s*м(?:етр(?:а|ов)?)?|квадратн\w*\s+метр\w*)", value, re.I)
     if area_match:
@@ -411,15 +413,36 @@ def extract_application_data(text: str, data: dict) -> dict:
         if 5 <= area <= 100000:
             data["area_sqm"] = area
 
-    if re.search(r"\bгенеральн\w*\b", value):
-        data["cleaning_type"] = "general"
-        data["cleaning_type_label"] = "генеральная уборка"
-    elif re.search(r"\b(поддерживающ\w*|регулярн\w*|обычн\w*)\b", value):
-        data["cleaning_type"] = "maintenance"
-        data["cleaning_type_label"] = "поддерживающая уборка"
-    elif re.search(r"(после\s+ремонт\w*|послеремонтн\w*|строительн\w*)", value):
+    if re.search(r"\b(уборк\w*\s+офис\w*|офисн\w*\s+уборк\w*)", value):
+        data["cleaning_type"] = "office_cleaning"
+        data["cleaning_type_label"] = "уборка офисов"
+    elif re.search(r"\b(обслужив\w*\s+жк|жк\s+обслужив\w*)", value):
+        data["cleaning_type"] = "residential_complex_service"
+        data["cleaning_type_label"] = "обслуживание ЖК"
+    elif re.search(r"\b(завод\w*|производств\w*)\b", value) and re.search(r"уборк|клининг", value):
+        data["cleaning_type"] = "factory_cleaning"
+        data["cleaning_type_label"] = "уборка заводов и производств"
+    elif re.search(r"\b(торгов\w*\s+помещени\w*|магазин\w*|торгов\w*\s+центр\w*)\b", value):
+        data["cleaning_type"] = "retail_cleaning"
+        data["cleaning_type_label"] = "уборка торговых помещений"
+    elif re.search(r"\b(мойк\w*\s+фасад\w*|мыть\w*\s+фасад\w*|фасад\w*)", value):
+        data["cleaning_type"] = "facade_washing"
+        data["cleaning_type_label"] = "мытьё фасадов"
+    elif re.search(r"\b(мойк\w*\s+витраж\w*|витраж\w*)", value):
+        data["cleaning_type"] = "showcase_washing"
+        data["cleaning_type_label"] = "мойка витражей"
+    elif re.search(r"\b(после\s+строительств\w*|послестроительн\w*)", value):
+        data["cleaning_type"] = "post_construction"
+        data["cleaning_type_label"] = "уборка после строительства"
+    elif re.search(r"\b(после\s+ремонт\w*|послеремонтн\w*)", value):
         data["cleaning_type"] = "post_renovation"
         data["cleaning_type_label"] = "уборка после ремонта"
+    elif re.search(r"\bподдерживающ\w*\b", value):
+        data["cleaning_type"] = "maintenance"
+        data["cleaning_type_label"] = "поддерживающая уборка"
+    elif re.search(r"\bгенеральн\w*\b", value):
+        data["cleaning_type"] = "general"
+        data["cleaning_type_label"] = "генеральная уборка"
     elif re.search(r"\b(влажн\w*|мойк\w*)\s+уборк\w*", value):
         data["cleaning_type"] = "wet"
         data["cleaning_type_label"] = "влажная уборка"
@@ -704,6 +727,8 @@ def calculate_estimate(data: dict, pricing: dict):
         properties = [str(x).strip().lower() for x in rule.get("property_types", [])]
         cleanings = [str(x).strip().lower() for x in rule.get("cleaning_types", [])]
         if property_type in properties and cleaning_type in cleanings:
+            if area < float(rule.get("min_area_sqm", 0) or 0):
+                return None
             rate = float(rule["rate_per_sqm"])
             total = round(area * rate)
             return {"area_sqm": area, "rate_per_sqm": rate, "total": total,
