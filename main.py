@@ -662,7 +662,8 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "",
     )
     asked_to_confirm = bool(re.search(
-        r"(?:все\s+верно|подтвердите|подтверждаете|верно\s+ли|проверьте.{0,40}(?:данн|заказ|заявк))",
+        r"(?:все\s+(?:верно|правильно)|подтвердите|подтверждаете|подтверждаю\s+ли|верно\s+ли|правильно\s+ли|"
+        r"проверьте.{0,60}(?:данн|заказ|заявк)|подтвердите.{0,40}(?:заказ|заявк))",
         previous_agent_text.replace("ё", "е"),
         re.I | re.S,
     ))
@@ -703,9 +704,12 @@ def sync_whatsapp_order(session_id: str, chat_id: str, customer_name: str | None
         "контактный номер телефона": details.get("customer_phone"),
     }
     missing = [label for label, value in required.items() if value in (None, "", [])]
+    meta = session_meta.setdefault(session_id, {})
+    meta["order_missing_fields"] = missing
     if missing:
         print("WHATSAPP ORDER NOT CREATED; missing:", ", ".join(missing))
         return None
+    meta.pop("order_missing_fields", None)
 
     date_time = f"{details['preferred_date']} {details['preferred_time']}".strip()
     order = {
