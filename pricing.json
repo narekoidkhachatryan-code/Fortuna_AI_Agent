@@ -277,7 +277,8 @@
         "офис"
       ],
       "cleaning_types": [
-        "office_cleaning"
+        "office_cleaning",
+        "general"
       ],
       "rate_per_sqm": 450,
       "min_area_sqm": 100,
@@ -289,7 +290,8 @@
         "бизнес-центр"
       ],
       "cleaning_types": [
-        "business_center_cleaning"
+        "business_center_cleaning",
+        "general"
       ],
       "rate_per_sqm": 450,
       "min_area_sqm": 100,
@@ -301,7 +303,8 @@
         "жилой комплекс / общие зоны"
       ],
       "cleaning_types": [
-        "residential_complex_service"
+        "residential_complex_service",
+        "general"
       ],
       "rate_per_sqm": 150,
       "min_area_sqm": 100,
@@ -325,7 +328,8 @@
         "завод/производство"
       ],
       "cleaning_types": [
-        "factory_cleaning"
+        "factory_cleaning",
+        "general"
       ],
       "rate_per_sqm": 450,
       "min_area_sqm": 100,
@@ -337,7 +341,8 @@
         "торговое помещение"
       ],
       "cleaning_types": [
-        "retail_cleaning"
+        "retail_cleaning",
+        "general"
       ],
       "rate_per_sqm": 450,
       "min_area_sqm": 100,
