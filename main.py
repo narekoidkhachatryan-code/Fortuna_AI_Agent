@@ -515,10 +515,15 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
     elif re.search(r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*", q):
         if re.search(r"квартир|апартамент", value): data["property_type"] = "квартира"
         elif re.search(r"дом|коттедж", value): data["property_type"] = "дом"
-        elif re.search(r"офис|коммерческ", value): data["property_type"] = "офис"
+        elif re.search(r"бизнес[- ]?центр|бц", value): data["property_type"] = "бизнес-центр"
+        elif re.search(r"завод|производств", value): data["property_type"] = "завод/производство"
+        elif re.search(r"коммерческ", value): data["property_type"] = "коммерческое помещение"
+        elif re.search(r"офис", value): data["property_type"] = "офис"
     elif re.search(r"тип уборк|какая уборк|вид уборк", q):
         if re.search(r"генерал", value):
             data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
+        elif re.search(r"влажн|мойк", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
         elif re.search(r"поддерж|регуляр|обыч", value):
             data["cleaning_type"], data["cleaning_type_label"] = "maintenance", "поддерживающая уборка"
         elif re.search(r"после ремонт|после строитель|послеремонт", value):
