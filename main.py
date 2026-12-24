@@ -546,22 +546,36 @@ def extract_contextual_answer(text: str, data: dict, previous_question: str) -> 
         data["rooms"] = int(value)
     elif re.search(r"сануз|ванн", q) and re.fullmatch(r"\d+", value):
         data["bathrooms"] = int(value)
-    elif re.search(r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*", q):
+    elif re.search(r"тип\s*(?:объект|помещен)|квартир\w*|дом\w*|офис\w*|бизнес[- ]?центр|завод|производств|торгов\w*|жк", q):
         if re.search(r"квартир|апартамент", value): data["property_type"] = "квартира"
         elif re.search(r"дом|коттедж", value): data["property_type"] = "дом"
         elif re.search(r"бизнес[- ]?центр|бц", value): data["property_type"] = "бизнес-центр"
         elif re.search(r"завод|производств", value): data["property_type"] = "завод/производство"
+        elif re.search(r"торгов|магазин", value): data["property_type"] = "торговое помещение"
+        elif re.search(r"жк|жилой комплекс", value): data["property_type"] = "жилой комплекс / общие зоны"
         elif re.search(r"коммерческ", value): data["property_type"] = "коммерческое помещение"
         elif re.search(r"офис", value): data["property_type"] = "офис"
     elif re.search(r"тип уборк|какая уборк|вид уборк", q):
-        if re.search(r"генерал", value):
-            data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
+        if re.search(r"после строительств|послестроительн", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "post_construction", "уборка после строительства"
+        elif re.search(r"после ремонт|послеремонт", value):
+            data["cleaning_type"], data["cleaning_type_label"] = "post_renovation", "уборка после ремонта"
+        elif re.search(r"генерал", value):
+            property_type = str(data.get("property_type", "")).lower()
+            if property_type == "офис":
+                data["cleaning_type"], data["cleaning_type_label"] = "office_cleaning", "уборка офисов"
+            elif property_type == "бизнес-центр":
+                data["cleaning_type"], data["cleaning_type_label"] = "business_center_cleaning", "уборка бизнес-центров"
+            elif property_type == "завод/производство":
+                data["cleaning_type"], data["cleaning_type_label"] = "factory_cleaning", "уборка заводов и производств"
+            elif property_type == "торговое помещение":
+                data["cleaning_type"], data["cleaning_type_label"] = "retail_cleaning", "уборка торговых помещений"
+            else:
+                data["cleaning_type"], data["cleaning_type_label"] = "general", "генеральная уборка"
         elif re.search(r"влажн|мойк", value):
             data["cleaning_type"], data["cleaning_type_label"] = "wet", "влажная уборка"
         elif re.search(r"поддерж|регуляр|обыч", value):
             data["cleaning_type"], data["cleaning_type_label"] = "maintenance", "поддерживающая уборка"
-        elif re.search(r"после ремонт|после строитель|послеремонт", value):
-            data["cleaning_type"], data["cleaning_type_label"] = "post_renovation", "уборка после ремонта"
     elif re.search(r"адрес|где находится|по какому адресу", q) and len(answer) >= 3:
         data["address"] = answer[:180].strip(" .,-")
     elif re.search(r"дат|когда планиру|на какой день", q):
