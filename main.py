@@ -499,7 +499,7 @@ def extract_application_data(text: str, data: dict) -> dict:
         data["preferred_date"] = datetime.now().strftime("%Y-%m-%d")
     elif re.search(r"\bзавтра\b", value):
         data["preferred_date"] = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-    time_match = re.search(r"\b(?:в|к)\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(утра|дня|вечера)?\b|\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", value)
+    time_match = re.search(r"\b(?:в|к|на)\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(утра|дня|вечера)?\b|\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", value)
     if time_match:
         hour = int(time_match.group(1) or time_match.group(4))
         minute = time_match.group(2) or time_match.group(5) or "00"
